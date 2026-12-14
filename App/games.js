@@ -160,7 +160,7 @@ function rhythmQs(kind,diff,n=10){
 }
 
 /* ================= DESTINATION ================= */
-let DEST=null;fetch('app/dest.json').then(r=>r.json()).then(d=>DEST=d).catch(()=>{});
+let DEST=null;fetch('App/dest.json').then(r=>r.json()).then(d=>DEST=d).catch(()=>{});
 const VIG={
  'Pediatric medical':['6-year-old with fever, vomiting and dehydration','10-year-old with an asthma attack, improving after nebs','3-year-old with a febrile seizure, now post-ictal'],
  'Pediatric trauma':['8-year-old struck by a car with a deformed femur','12-year-old trampoline fall, head injury, GCS 13','5-year-old dog bite to the face with active bleeding'],
