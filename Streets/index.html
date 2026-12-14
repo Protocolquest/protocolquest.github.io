@@ -350,7 +350,7 @@ $('bkRestore').onclick=()=>{try{const v=JSON.parse(decodeURIComponent(escape(ato
 // =============== PLAY ===============
 const play=$('play'),cv=$('cv'),ctx=cv.getContext('2d'),stage=$('stage'),pp=$('ppanel');
 let R=null,cur=null,view={s:1,x:0,y:0},imgs={},layer='ref',timerRAF=0;
-function img(b,k){const key=b+k;if(!imgs[key]){const i=new Image();i.onload=draw;i.src=`maps/${b}_${k}.jpg`;imgs[key]=i}return imgs[key]}
+function img(b,k){const key=b+k;if(!imgs[key]){const i=new Image();i.onload=draw;i.src=`Maps/${b}_${k}.jpg`;imgs[key]=i}return imgs[key]}
 function resize(){const r=stage.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);draw()}
 function fitBox(){const r=stage.getBoundingClientRect();let x0=0,y0=0,x1=W,y1=H;
   if(R&&R.scope!=='page'&&cur){const P=BX[cur].poly;x0=Math.min(...P.map(p=>p[0]))-40;x1=Math.max(...P.map(p=>p[0]))+40;y0=Math.min(...P.map(p=>p[1]))-40;y1=Math.max(...P.map(p=>p[1]))+40}

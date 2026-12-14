@@ -232,7 +232,7 @@ const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()
 const inBox=b=>BX[b].s.filter(s=>s.b);
 const ord=n=>n+(['th','st','nd','rd'][(n%100-20)%10]||['th','st','nd','rd'][n%100]||'th');
 const imgs={};
-function img(b,k,cb){const key=b+k;let i=imgs[key];if(!i){i=new Image();i.src=`maps/${b}_${k}.jpg`;imgs[key]=i;i._cb=[]; i.onload=()=>i._cb.splice(0).forEach(f=>f())}
+function img(b,k,cb){const key=b+k;let i=imgs[key];if(!i){i=new Image();i.src=`Maps/${b}_${k}.jpg`;imgs[key]=i;i._cb=[]; i.onload=()=>i._cb.splice(0).forEach(f=>f())}
   if(cb){if(i.complete&&i.naturalWidth)cb();else i._cb.push(cb)}return i}
 let wake=null;async function keepAwake(){try{if('wakeLock' in navigator&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>wake=null)}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(role))keepAwake()});
