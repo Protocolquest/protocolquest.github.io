@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Streets · Protocol Quest</title>
+<meta name="claude:search" content="A night-arcade street study game for learning fire map boxes. Players name highlighted streets, tap named streets on the map, take timed numbered box tests, and guess which box a street is in, earning XP, levels and personal bests. A dashboard map colors each box by mastery. Like a map quiz crossed with a flashcard app.">
+<meta name="theme-color" content="#0f1330">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f1330;--bg2:#141a3e;--panel:#1a2050;--panel2:#232a63;--line:#2e3778;--ink:#f3f5ff;--mute:#a6addb;--gold:#ffd23f;--ok:#3ddc84;--bad:#ff5a6a;--xp:#7cf3ff;--c:#ff7a45;
+--g:#1fbf6a;--y:#ffc400;--o:#ff8a00;--r:#ff2d4a;--cy:#00c2ff}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;min-height:100svh;background-image:radial-gradient(1200px 600px at 85% -10%,#2a1f6b 0,transparent 60%),radial-gradient(900px 500px at -10% 10%,#0f3a5c 0,transparent 55%);background-attachment:fixed;padding-bottom:env(safe-area-inset-bottom,0px)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+h1,h2,h3{font-weight:900;letter-spacing:-.02em;line-height:1.05;margin:0}
+.gut{padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+body::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top,0px);background:#0b0f26;z-index:30}
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:rgba(11,15,38,.88);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.topin{display:flex;align-items:center;gap:12px;padding-block:10px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:900;font-size:19px;white-space:nowrap}
+.brand svg{width:30px;height:30px}
+.chips{margin-left:auto;display:flex;gap:6px}
+.chip{display:flex;align-items:center;gap:5px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 10px 5px 8px;font-weight:700;font-size:14px;white-space:nowrap}
+.chip svg{width:17px;height:17px}
+.chip.fire{color:#ffb347}.chip.bolt{color:var(--xp)}.chip.lv{color:var(--gold)}
+@media(max-width:420px){.brand span{display:none}}
+</style>
+<header class="top gut"><div class="wrap topin">
+  <a class="brand" href="../index.html#home" style="color:inherit;text-decoration:none" title="Back to Protocol Quest"><svg viewBox="0 0 32 32"><path d="M16 2l11 4v9c0 7-5 12-11 15C10 27 5 22 5 15V6z" fill="#ff5252"/><path d="M14 9h4v5h5v4h-5v5h-4v-5H9v-4h5z" fill="#fff"/></svg><span>‹ Protocol Quest</span></a><span style="font-weight:900;font-size:19px;color:#ff7a45;white-space:nowrap">Streets</span>
+  <div class="chips">
+    <div class="chip fire" title="Day streak"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-4-1-6 1-9z"/></svg><b id="cStreak">0</b></div>
+    <div class="chip bolt" title="XP"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><b id="cXp">0</b></div>
+    <div class="chip lv" title="Level"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"/></svg>Lv <b id="cLv">1</b></div>
+  </div>
+</div></header>
+
+<style>
+main{padding-block:20px 80px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media(min-width:880px){.hero{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}}
+.panel{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:22px;padding:18px}
+.rank{display:flex;gap:18px;align-items:center}
+.ring{position:relative;width:112px;height:112px;flex:none}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .lvl{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.ring .lvl b{display:block;font-size:38px;font-weight:900;line-height:1}
+.ring .lvl span{font-size:12px;color:var(--mute);font-weight:600}
+.rank h2{font-size:clamp(26px,3.4vw,36px)}
+.sub{color:var(--mute);font-size:15px}
+.bar{height:10px;border-radius:99px;background:#0b0f26;overflow:hidden;border:1px solid var(--line)}
+.bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#7cf3ff,#b980ff,#ff6bd6);transition:width .6s}
+.stat3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.stat3 div{background:#0b0f26;border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}
+.stat3 b{display:block;font-size:22px;font-weight:900}
+.stat3 span{font-size:12px;color:var(--mute);font-weight:600}
+.quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.qbtn{position:relative;overflow:hidden;text-align:left;border-radius:18px;padding:14px;min-height:104px;color:#0f1330;font-weight:800;display:flex;flex-direction:column;justify-content:space-between;transition:transform .12s}
+.qbtn:hover{transform:translateY(-2px)}.qbtn:active{transform:translateY(1px)}
+.qbtn small{display:block;font-weight:600;font-size:13px;opacity:.8;line-height:1.25}
+.qbtn big{font-size:20px;line-height:1.1;display:block}
+.qbtn svg{position:absolute;right:-6px;bottom:-8px;width:74px;height:74px;opacity:.25}
+.qbtn .tag{position:absolute;top:10px;right:10px;background:#0f1330;color:var(--gold);font-size:11px;padding:2px 8px;border-radius:99px;font-weight:800}
+.qbtn.wide{grid-column:1/-1;min-height:88px}
+h2.sec{font-size:24px;margin:30px 0 12px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+h2.sec small{font-size:14px;color:var(--mute);font-weight:500;letter-spacing:0}
+</style>
+<main class="gut"><div class="wrap" id="home">
+  <section class="hero">
+    <div class="panel">
+      <div class="rank">
+        <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="#0b0f26" stroke-width="12"/><circle id="ringArc" cx="60" cy="60" r="52" fill="none" stroke="url(#rg)" stroke-width="12" stroke-linecap="round" stroke-dasharray="327" stroke-dashoffset="327"/><defs><linearGradient id="rg"><stop offset="0" stop-color="#7cf3ff"/><stop offset="1" stop-color="#ff6bd6"/></linearGradient></defs></svg><div class="lvl"><div><b id="rLv">1</b><span>LEVEL</span></div></div></div>
+        <div style="flex:1"><h2 id="rTitle">Probie</h2><div class="sub" id="rSub">0 / 100 XP to next level</div><div class="bar" style="margin-top:10px"><i id="rBar"></i></div></div>
+      </div>
+      <div class="stat3"><div><b id="sMastery">0%</b><span>District mastery</span></div><div><b id="sBoxes">0/28</b><span>Boxes studied</span></div><div><b id="sTests">0</b><span>Runs finished</span></div></div>
+    </div>
+    <div class="quick" id="quick"></div>
+  </section>
+
+  <style>
+  .dist{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+  @media(min-width:880px){.dist{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}}
+  #dmap{width:100%;height:auto;display:block}
+  #dmap g:hover rect{opacity:.8}
+  #dmap text{font-weight:900;font-size:13px;fill:#0f1330;pointer-events:none;text-anchor:middle;dominant-baseline:middle}
+  .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:10px}
+  .legend i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:5px;vertical-align:-1px}
+  .wlist{display:grid;gap:8px}
+  .wrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;background:#0b0f26;border:1px solid var(--line);border-radius:14px;padding:10px 12px;text-align:left;width:100%}
+  .wrow b{font-weight:700}
+  .wrow .meta{font-size:13px;color:var(--mute)}
+  .pill{font-weight:900;font-size:14px;padding:3px 10px;border-radius:99px;color:#0f1330}
+  .empty{color:var(--mute);font-size:15px;padding:8px 0}
+  </style>
+  <h2 class="sec">District map <small>Laid out by location. Tap a box to see its stats and study it.</small></h2>
+  <section class="dist">
+    <div class="panel"><svg id="dmap" role="img" aria-label="Map of all FireBox areas colored by mastery"></svg>
+      <div class="legend"><span><i style="background:#3a4280"></i>Not studied</span><span><i style="background:var(--r)"></i>Under 50%</span><span><i style="background:var(--y)"></i>50–79%</span><span><i style="background:var(--g)"></i>80%+</span></div></div>
+    <div class="panel"><h3 style="font-size:20px;margin-bottom:10px">Needs work</h3><div class="wlist" id="weak"></div>
+      <h3 style="font-size:20px;margin:18px 0 10px">Weakest boxes</h3><div class="wlist" id="weakBoxes"></div></div>
+  </section>
+
+  <style>
+  .lb{width:100%;border-collapse:collapse;font-size:15px}
+  .lb th{font-size:12px;color:var(--mute);text-align:left;font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line)}
+  .lb td{padding:9px 8px;border-bottom:1px solid #222a66}
+  .lb td:first-child{font-weight:900;color:var(--gold);width:32px}
+  .lb .num{text-align:right;font-variant-numeric:tabular-nums}
+  .seg{display:inline-flex;background:#0b0f26;border:1px solid var(--line);border-radius:999px;padding:3px;flex-wrap:wrap}
+  .seg button{padding:7px 13px;border-radius:999px;font-weight:700;font-size:14px;color:var(--mute);min-height:36px}
+  .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+  </style>
+  <h2 class="sec">Personal bests <small>Your top runs. Misses add 5 seconds to your time.</small></h2>
+  <div class="panel"><div class="seg" id="lbSeg"></div><div style="overflow-x:auto;margin-top:12px"><table class="lb"><thead><tr><th>#</th><th>Mode</th><th>Box</th><th class="num">Score</th><th class="num">Time</th><th class="num">Date</th></tr></thead><tbody id="lbBody"></tbody></table></div></div>
+
+  <style>
+  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr));gap:10px}
+  .tile{position:relative;text-align:left;border-radius:18px;padding:14px;background:var(--panel);border:1px solid var(--line);overflow:hidden;display:flex;flex-direction:column;gap:4px;min-height:118px;transition:transform .12s,border-color .12s}
+  .tile:hover{transform:translateY(-2px);border-color:var(--tc)}
+  .tile::before{content:"";position:absolute;inset:0 0 auto 0;height:5px;background:var(--tc)}
+  .tile h3{font-size:24px}
+  .tile .meta{color:var(--mute);font-size:13px;line-height:1.3}
+  .tile .pct{position:absolute;top:14px;right:14px;font-weight:900;font-size:18px;color:var(--tc)}
+  .tile .bar{height:7px;margin-top:auto}.tile .bar i{background:var(--tc)}
+  </style>
+  <h2 class="sec">All boxes</h2>
+  <div class="tiles" id="tiles"></div>
+
+  <h2 class="sec">Backup <small>Progress saves on this device only. Copy a backup code to move it.</small></h2>
+  <div class="panel" style="display:grid;gap:10px">
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="bkCopy">Copy backup code</button><button class="btn" id="bkRestore">Restore from code</button></div>
+    <textarea id="bkText" rows="3" placeholder="Paste a backup code here, then tap Restore" style="width:100%;background:#0b0f26;border:1px solid var(--line);border-radius:12px;padding:10px;font-size:16px;resize:vertical"></textarea>
+    <div class="sub" id="bkMsg"></div>
+  </div>
+</div></main>
+
+<style>
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:800;border-radius:14px;padding:11px 18px;background:var(--panel2);border:1px solid var(--line);min-height:44px;white-space:nowrap;transition:transform .1s}
+.btn:hover{border-color:var(--ink)}.btn:active{transform:translateY(1px)}
+.btn.go{background:var(--c);color:#0f1330;border-color:transparent;box-shadow:0 4px 0 color-mix(in srgb,var(--c) 55%,#000)}
+.btn.go:active{box-shadow:0 1px 0 color-mix(in srgb,var(--c) 55%,#000);transform:translateY(3px)}
+.btn:focus-visible,.seg button:focus-visible,.qbtn:focus-visible,.tile:focus-visible{outline:3px solid var(--xp);outline-offset:2px}
+.sheet{position:fixed;inset:0;z-index:50;background:rgba(5,8,25,.7);display:flex;align-items:flex-end;justify-content:center}
+.sheet[hidden]{display:none}
+.sheetin{width:100%;max-width:620px;max-height:92svh;overflow-y:auto;background:var(--bg2);border:1px solid var(--line);border-radius:24px 24px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom,0px))}
+@media(min-width:700px){.sheet{align-items:center}.sheetin{border-radius:24px}}
+.sheetin h2{font-size:30px}
+.field{display:grid;gap:6px;margin-top:14px}
+.field label{font-size:13px;font-weight:700;color:var(--mute)}
+select.sel{background:#0b0f26;border:1px solid var(--line);border-radius:12px;padding:11px;font-size:16px;font-weight:700;width:100%}
+.hist{display:flex;gap:4px;align-items:flex-end;height:70px;margin-top:8px}
+.hist div{flex:1;max-width:28px;border-radius:6px 6px 2px 2px;min-height:4px}
+.rowbtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:16px}
+</style>
+<div class="sheet" id="sheet" hidden><div class="sheetin" id="sheetIn"></div></div>
+
+<style>
+.play{position:fixed;inset:0;z-index:40;background:var(--bg);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+.play[hidden]{display:none}
+.phead{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);background:#0b0f26}
+.phead .x{width:40px;height:40px;border-radius:12px;background:var(--panel);display:grid;place-items:center;flex:none;font-size:20px;font-weight:800}
+.phead .tt{font-weight:900;font-size:17px;line-height:1.1}
+.phead .tt small{display:block;font-size:12px;color:var(--mute);font-weight:600}
+.phead .nums{margin-left:auto;display:flex;gap:6px}
+.phead .nums div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px 9px;font-weight:800;font-size:15px;font-variant-numeric:tabular-nums;text-align:center;line-height:1.15}
+.phead .nums small{display:block;font-size:10px;color:var(--mute);font-weight:600}
+.pbar{height:4px;background:#0b0f26}.pbar i{display:block;height:100%;background:var(--c);width:0;transition:width .3s}
+#stage{position:relative;flex:1;min-height:0;overflow:hidden;background:#0b0f26;touch-action:none}
+#cv{display:block;width:100%;height:100%}
+.ztools{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
+.ztools button{width:42px;height:42px;border-radius:12px;background:#1a2050ee;border:1px solid var(--line);font-size:20px;font-weight:800}
+.boxtag{position:absolute;left:10px;top:10px;background:#1a2050ee;border:1px solid var(--line);border-radius:10px;padding:4px 10px;font-weight:900}
+.boxtag span{color:var(--c)}
+.ppanel{background:var(--bg2);border-top:1px solid var(--line);padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px))}
+.prompt{font-size:13px;color:var(--mute);font-weight:700}
+.target{font-size:24px;font-weight:900;margin:2px 0 8px}
+.arow{display:flex;gap:8px}
+#ans{flex:1;padding:12px;background:#0b0f26;border:2px solid var(--line);border-radius:12px;font-size:17px;outline:none}
+#ans:focus{border-color:var(--xp)}
+.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.choices button{padding:12px 8px;border-radius:12px;border:2px solid var(--line);background:#0b0f26;font-weight:700;font-size:15px;min-height:48px}
+.choices button.t1{border-color:var(--y);color:var(--y)}.choices button.t2{border-color:var(--o);color:var(--o)}.choices button.t3{border-color:var(--r);color:var(--r)}
+.choices button.win{border-color:var(--g);background:color-mix(in srgb,var(--g) 22%,#0b0f26)}
+.fb{min-height:24px;margin-top:8px;font-weight:800}
+.tries{display:flex;gap:5px;align-items:center;font-size:12px;color:var(--mute);font-weight:700;margin-left:auto}
+.tries i{width:12px;height:12px;border-radius:50%;background:#2e3778}
+.result{text-align:center}
+.result h2{font-size:34px}
+.result .big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.result .big div{background:#0b0f26;border:1px solid var(--line);border-radius:14px;padding:10px}
+.result .big b{display:block;font-size:24px;font-weight:900}
+.result .big span{font-size:12px;color:var(--mute);font-weight:600}
+.badge{display:inline-block;background:var(--gold);color:#0f1330;font-weight:900;border-radius:99px;padding:3px 12px;margin-bottom:6px}
+.missed{font-size:14px;color:var(--mute);max-height:96px;overflow:auto;margin-bottom:10px}
+.pop{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);font-weight:900;font-size:28px;pointer-events:none;text-shadow:0 2px 0 #0008;animation:pop .9s ease-out forwards}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,-30%) scale(.8)}20%{opacity:1;transform:translate(-50%,-50%) scale(1.1)}100%{opacity:0;transform:translate(-50%,-110%) scale(1)}}
+</style>
+<div class="play" id="play" hidden>
+  <div class="phead">
+    <button class="x" id="pClose" aria-label="Quit">✕</button>
+    <div class="tt" id="pTitle">Name It<small id="pSub">Box 100</small></div>
+    <div class="nums"><div><small>SCORE</small><span id="pScore">0</span></div><div><small>TIME</small><span id="pTime">0:00</span></div><div><small>LEFT</small><span id="pLeft">0</span></div></div>
+  </div>
+  <div class="pbar"><i id="pBar"></i></div>
+  <div id="stage"><canvas id="cv"></canvas><div class="boxtag">Box <span id="pBox">100</span></div>
+    <div class="ztools"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Show whole box">⤢</button></div></div>
+  <div class="ppanel" id="ppanel"></div>
+</div>
+
+<script src="streets.js"></script>
+<script>
+{
+const DATA=window.FBS, ORDER=DATA.order, BX=DATA.boxes;
+const W=626,H=691,IS=2;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COL={g:'#1fbf6a',y:'#ffc400',o:'#ff8a00',r:'#ff2d4a',cy:'#00c2ff'};
+const RES=['g','y','o','r'], PTS=[100,60,30,0], PEN=5;
+const MODES={name:{t:'Name It',d:'Name the highlighted street',c:'#7cf3ff'},find:{t:'Find It',d:'Tap the street on the map',c:'#3ddc84'},test:{t:'Box Test',d:'Numbered streets, like the real test',c:'#ff7a45'},which:{t:'Which Box?',d:'Pick the box a street is in',c:'#b980ff'},daily:{t:'Daily 10',d:'Your weakest streets, mixed',c:'#ffd23f'}};
+const RANKS=['Probie','Rookie','Firefighter','Driver','Engineer','Lieutenant','Captain','Battalion Chief','Deputy Chief','Fire Chief'];
+
+// ---------- storage ----------
+const KEY='fbq_v1';
+const blank=()=>({xp:0,days:[],st:{},runs:[],tests:{},daily:null,opt:{box:'all',scope:'box',input:'type'}});
+let S;try{S=Object.assign(blank(),JSON.parse(localStorage.getItem(KEY))||{})}catch(e){S=blank()}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+
+// ---------- data helpers ----------
+const boxStreets=(b,scope)=>BX[b].s.filter(s=>scope==='page'||s.b);
+const skey=(b,s)=>b+'|'+s.n;
+const sm=(b,s)=>{const h=S.st[skey(b,s)];return h&&h.h.length?h.h.reduce((a,x)=>a+x,0)/h.h.length:null};
+function boxMastery(b){const L=boxStreets(b,'box');if(!L.length)return null;let t=0,seen=0;L.forEach(s=>{const m=sm(b,s);if(m!=null){t+=m;seen++}});return seen?t/L.length:null}
+const mcol=m=>m==null?'#3a4280':m<.5?COL.r:m<.8?COL.y:COL.g;
+function levelInfo(xp){let lv=1,need=100,base=0;while(xp>=base+need){base+=need;lv++;need=100+(lv-1)*50}return{lv,cur:xp-base,need,title:RANKS[Math.min(RANKS.length-1,Math.floor((lv-1)/2))]}}
+/* ---- shared with Protocol Quest: XP, level, rank and day streak live in pq.state ---- */
+const PQK='pq.state',PQR=['Probie','EMT','EMT-B Pro','AEMT','Paramedic','Senior Medic','FTO','Lieutenant','Captain','Battalion Chief','Deputy Chief','Medical Director'];
+const lvXP=n=>50*n*(n+1),levelOf=xp=>{let n=0;while(xp>=lvXP(n+1))n++;return n+1};
+const dkey=off=>{const d=new Date();d.setDate(d.getDate()+off);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const pqBlank=()=>({v:1,recent:[],xp:0,streak:0,best:0,last:'',days:{},box:{},seen:{},badges:{},calls:{},stats:{ans:0,right:0,cards:0,rapidBest:0,comboBest:0},daily:'',updatedAt:0});
+function pqGet(){try{const r=localStorage.getItem(PQK);return r?Object.assign(pqBlank(),JSON.parse(r)):pqBlank()}catch(e){return pqBlank()}}
+function pqAdd(n){n=Math.round(n);if(n<=0)return;const p=pqGet(),t=dkey(0);p.xp+=n;p.days[t]=(p.days[t]||0)+n;
+  if(p.last!==t){p.streak=p.last===dkey(-1)?p.streak+1:1;p.last=t;p.best=Math.max(p.best,p.streak)}
+  const ks=Object.keys(p.days).sort();while(ks.length>60)delete p.days[ks.shift()];
+  p.stats=p.stats||{};p.stats.streetXP=(p.stats.streetXP||0)+n;p.updatedAt=Date.now();try{localStorage.setItem(PQK,JSON.stringify(p))}catch(e){}}
+function pqInfo(){const p=pqGet(),lv=levelOf(p.xp),lo=lvXP(lv-1),hi=lvXP(lv);
+  return{xp:p.xp,lv,cur:p.xp-lo,need:hi-lo,title:PQR[Math.min(lv-1,PQR.length-1)],streak:(p.last===dkey(0)||p.last===dkey(-1))?p.streak:0}}
+function streak(){const set=new Set(S.days);let n=0,d=new Date();if(!set.has(today()))d.setDate(d.getDate()-1);
+  for(;;){const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');if(set.has(k)){n++;d.setDate(d.getDate()-1)}else break}return n}
+const fmt=t=>{t=Math.max(0,t);const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(1)};
+
+// ---------- name matching ----------
+const ABBR={street:'st',drive:'dr',lane:'ln',road:'rd',court:'ct',avenue:'ave',av:'ave',trail:'trl',tr:'trl',circle:'cir',boulevard:'blvd',parkway:'pkwy',place:'pl',north:'n',south:'s',east:'e',west:'w',summit:'smt',plaza:'plz',highway:'hwy'};
+const DIRS=new Set(['n','s','e','w']),SUF=new Set(['st','dr','ln','rd','ct','ave','trl','cir','blvd','pkwy','pl','smt','plz','way','run']);
+const words=s=>s.toLowerCase().replace(/[.,']/g,' ').split(/\s+/).filter(Boolean).map(w=>ABBR[w]||w);
+const norm=s=>words(s).join('');
+const core=s=>words(s).filter((w,i,a)=>!(DIRS.has(w)&&i===0)&&!(SUF.has(w)&&i===a.length-1)).join('');
+
+// ---------- home ----------
+function quickHTML(){
+  const icons={name:'<path d="M4 20h16M7 16l9-9 3 3-9 9H7z"/>',find:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',test:'<path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h3"/>',which:'<path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z"/>',daily:'<path d="M12 2v4M12 18v4M2 12h4M18 12h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/>'};
+  const dDone=S.daily&&S.daily.date===today()&&S.daily.done;
+  return `<a class="qbtn wide" href="crew.html" style="background:linear-gradient(135deg,#ff6bd6,#b980ff);text-decoration:none"><span class="tag">NEW</span><div><big>Crew Battle</big><small>Kahoot-style: TV hosts, everyone plays on their phone</small></div><svg viewBox="0 0 24 24" fill="none" stroke="#0f1330" stroke-width="2"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M14 20c0-2.5 1.3-4.5 3-5 2 .5 4 2.5 4 5"/></svg></a>`+Object.entries(MODES).map(([k,m])=>`<button class="qbtn${k==='daily'?' wide':''}" style="background:${m.c}" data-mode="${k}">${k==='daily'?`<span class="tag">${dDone?'DONE ✓':'+50 XP'}</span>`:''}<div><big>${m.t}</big><small>${m.d}</small></div><svg viewBox="0 0 24 24" fill="none" stroke="#0f1330" stroke-width="2">${icons[k]}</svg></button>`).join('')}
+function drawDistrict(){
+  const T=DATA.tile,svg=$('dmap');const xs=ORDER.map(b=>T[b][0]),ys=ORDER.map(b=>T[b][1]);const x1=Math.max(...xs),y1=Math.max(...ys);
+  svg.setAttribute('viewBox',`-30 -30 ${x1+60} ${y1+60}`);
+  svg.innerHTML=ORDER.map(b=>{const m=boxMastery(b),[x,y]=T[b],n=boxStreets(b,'box').length;
+    return `<g data-box="${b}" style="cursor:pointer"><rect x="${x-26}" y="${y-26}" width="52" height="52" rx="12" fill="${mcol(m)}" stroke="#0b0f26" stroke-width="3"><title>Box ${b}</title></rect><text x="${x}" y="${y-4}" style="font-size:15px;fill:${m==null?'#c9cff5':'#0f1330'}">${b}</text><text x="${x}" y="${y+13}" style="font-size:10px;font-weight:700;fill:${m==null?'#8890c8':'#0f1330'}">${m==null?n+' st':Math.round(m*100)+'%'}</text></g>`}).join('');
+}
+let lbFilter='all';
+function renderHome(){
+  const L=pqInfo();$('cXp').textContent=L.xp.toLocaleString();$('cLv').textContent=L.lv;$('cStreak').textContent=L.streak;
+  $('rLv').textContent=L.lv;$('rTitle').textContent=L.title;$('rSub').textContent=`${L.cur} / ${L.need} XP to level ${L.lv+1}`;
+  $('rBar').style.width=(100*L.cur/L.need)+'%';$('ringArc').setAttribute('stroke-dashoffset',327*(1-L.cur/L.need));
+  const ms=ORDER.map(boxMastery);$('sMastery').textContent=Math.round(100*ms.reduce((a,m)=>a+(m||0),0)/ORDER.length)+'%';
+  $('sBoxes').textContent=ms.filter(m=>m!=null).length+'/'+ORDER.length;$('sTests').textContent=S.runs.length;
+  $('quick').innerHTML=quickHTML();drawDistrict();
+  // weak streets
+  const ws=[];Object.entries(S.st).forEach(([k,v])=>{if(!v.h.length)return;const m=v.h.reduce((a,x)=>a+x,0)/v.h.length;if(m<.8){const[b,n]=k.split('|');ws.push({b,n,m,a:v.a})}});
+  ws.sort((a,b)=>a.m-b.m||b.a-a.a);
+  $('weak').innerHTML=ws.length?ws.slice(0,6).map(w=>`<button class="wrow" data-box="${esc(w.b)}"><div><b>${esc(w.n)}</b><div class="meta">Box ${esc(w.b)} · ${w.a} ${w.a===1?'try':'tries'}</div></div><span class="pill" style="background:${mcol(w.m)}">${Math.round(w.m*100)}%</span></button>`).join(''):'<div class="empty">Play a few rounds and the streets you miss will show up here.</div>';
+  const wb=ORDER.map(b=>({b,m:boxMastery(b)})).filter(x=>x.m!=null&&x.m<.8).sort((a,b)=>a.m-b.m).slice(0,4);
+  const untouched=ORDER.filter(b=>boxMastery(b)==null&&boxStreets(b,'box').length);
+  $('weakBoxes').innerHTML=(wb.map(x=>`<button class="wrow" data-box="${x.b}"><div><b>Box ${x.b}</b><div class="meta">${boxStreets(x.b,'box').length} streets in the red box</div></div><span class="pill" style="background:${mcol(x.m)}">${Math.round(x.m*100)}%</span></button>`).join('')||'')+
+    (untouched.length?`<div class="meta sub" style="margin-top:4px">Not studied yet: ${untouched.join(', ')}</div>`:'')||'<div class="empty">Nice — no weak boxes right now.</div>';
+  // leaderboard
+  const modes=['all','test','name','find','which','daily'];
+  $('lbSeg').innerHTML=modes.map(m=>`<button aria-pressed="${m===lbFilter}" data-lb="${m}">${m==='all'?'All':MODES[m].t}</button>`).join('');
+  const runs=S.runs.filter(r=>lbFilter==='all'||r.m===lbFilter).slice().sort((a,b)=>b.pct-a.pct||a.time-b.time).slice(0,10);
+  $('lbBody').innerHTML=runs.length?runs.map((r,i)=>`<tr><td>${i+1}</td><td>${MODES[r.m].t}</td><td>${r.b==='all'?'Mixed':esc(r.b)}</td><td class="num">${Math.round(r.pct*100)}%<div class="meta sub" style="font-size:12px">${r.score} pts</div></td><td class="num">${fmt(r.time)}</td><td class="num">${esc(r.d.slice(5))}</td></tr>`).join(''):'<tr><td colspan="6" class="empty">No runs yet — your best scores land here.</td></tr>';
+  // tiles
+  $('tiles').innerHTML=ORDER.map(b=>{const m=boxMastery(b),t=S.tests[b]||[],last=t[t.length-1],n=boxStreets(b,'box').length;
+    return `<button class="tile" style="--tc:${mcol(m)}" data-box="${b}"><span class="pct">${m==null?'—':Math.round(m*100)+'%'}</span><h3>${b}</h3><div class="meta">${n} streets in box<br>${last?'Last test '+Math.round(last.pct*100)+'% · '+fmt(last.time):'No tests yet'}</div><div class="bar"><i style="width:${m==null?0:m*100}%"></i></div></button>`}).join('');
+}
+document.addEventListener('click',e=>{
+  const q=e.target.closest('[data-mode]');if(q&&$('home').contains(q)){setup(q.dataset.mode);return}
+  const bx=e.target.closest('[data-box]');if(bx&&!$('play').contains(bx)){const h='box-'+bx.dataset.box;if(location.hash.slice(1)===h)boxSheet(bx.dataset.box);else location.hash=h;return}
+  const lb=e.target.closest('[data-lb]');if(lb){lbFilter=lb.dataset.lb;renderHome()}
+});
+
+// ---------- sheets ----------
+const sheet=$('sheet'),sheetIn=$('sheetIn');
+function openSheet(html){sheetIn.innerHTML=html;sheet.hidden=false}
+function closeSheet(){sheet.hidden=true;if(location.hash.startsWith('#box-'))history.replaceState(null,'',location.pathname+location.search)}
+sheet.addEventListener('click',e=>{if(e.target===sheet)closeSheet()});
+function boxSheet(b){
+  if(!BX[b])return;const m=boxMastery(b),t=(S.tests[b]||[]).slice(-14),L=boxStreets(b,'box');
+  const weak=L.map(s=>({n:s.n,m:sm(b,s)})).filter(x=>x.m!=null&&x.m<.8).sort((a,c)=>a.m-c.m);
+  const bests=S.runs.filter(r=>r.b===b).sort((a,c)=>c.pct-a.pct||a.time-c.time);
+  openSheet(`<div style="display:flex;justify-content:space-between;align-items:start;gap:10px"><div><h2>Box ${b}</h2><div class="sub">${L.length} streets in the red box · mastery ${m==null?'not started':Math.round(m*100)+'%'}</div></div><button class="btn" onclick="this.closest('.sheet').hidden=true">Close</button></div>
+   <div class="field"><label>Test scores (oldest → newest)</label>${t.length?`<div class="hist">${t.map(x=>`<div title="${Math.round(x.pct*100)}%" style="height:${Math.max(6,x.pct*100)}%;background:${mcol(x.pct)}"></div>`).join('')}</div><div class="sub" style="font-size:13px">Best: ${bests.length?Math.round(bests[0].pct*100)+'% in '+fmt(bests[0].time):'—'}</div>`:'<div class="empty">No runs on this box yet.</div>'}</div>
+   <div class="field"><label>Streets to work on</label>${weak.length?`<div class="sub">${weak.map(w=>esc(w.n)+' ('+Math.round(w.m*100)+'%)').join(', ')}</div>`:'<div class="empty">None yet.</div>'}</div>
+   <div class="rowbtns"><button class="btn go" style="--c:#ff7a45" data-run="test">Box Test</button><button class="btn" data-run="study">Study map</button><button class="btn" data-run="name">Name It</button><button class="btn" data-run="find">Find It</button></div>`);
+  sheetIn.querySelectorAll('[data-run]').forEach(x=>x.onclick=()=>{const md=x.dataset.run;closeSheet();if(md==='study')study(b);else if(md==='test')start({mode:'test',box:b});else setup(md,b)});
+}
+function setup(mode,box){
+  if(mode==='daily')return start({mode:'daily'});
+  if(mode==='which')return start({mode:'which'});
+  const o=S.opt;const b=box||(mode==='test'&&o.box==='all'?'100':o.box);
+  const opts=(mode==='test'?'':'<option value="all">All boxes (mixed, 15 streets)</option>')+ORDER.map(x=>`<option value="${x}">Box ${x}</option>`).join('');
+  openSheet(`<h2>${MODES[mode].t}</h2><div class="sub">${MODES[mode].d}</div>
+   <div class="field"><label for="suBox">Box</label><select class="sel" id="suBox">${opts}</select></div>
+   ${mode==='test'?'<div class="sub" style="margin-top:12px">Every street in the red box gets a number. Type each name. 3 tries per street, and each miss adds 5 seconds.</div>':`
+   <div class="field"><label>Streets</label><div class="seg" id="suScope"><button data-v="box">Red box only</button><button data-v="page">Whole page</button></div></div>
+   ${mode==='name'?'<div class="field"><label>Answer by</label><div class="seg" id="suInput"><button data-v="type">Typing</button><button data-v="choice">4 choices</button></div></div>':''}`}
+   <div class="rowbtns"><button class="btn" id="suCancel">Cancel</button><button class="btn go" id="suGo">Start</button></div>`);
+  $('suBox').value=b;
+  const seg=(id,k)=>{const el=$(id);if(!el)return;const set=()=>[...el.children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===o[k]));set();[...el.children].forEach(x=>x.onclick=()=>{o[k]=x.dataset.v;set()})};
+  seg('suScope','scope');seg('suInput','input');
+  $('suCancel').onclick=closeSheet;
+  $('suGo').onclick=()=>{const bb=$('suBox').value;if(mode!=='test')o.box=bb;save();closeSheet();start({mode,box:bb,scope:o.scope,input:o.input})};
+}
+function route(){const h=location.hash.slice(1);if(h.startsWith('box-'))boxSheet(h.slice(4));else sheet.hidden=true}
+addEventListener('hashchange',route);
+
+// ---------- backup ----------
+$('bkCopy').onclick=async()=>{const code=btoa(unescape(encodeURIComponent(JSON.stringify(S))));$('bkText').value=code;
+  try{await navigator.clipboard.writeText(code);$('bkMsg').textContent='Backup code copied. Paste it somewhere safe.'}catch(e){$('bkText').select();$('bkMsg').textContent='Code is in the box — select it and copy.'}};
+$('bkRestore').onclick=()=>{try{const v=JSON.parse(decodeURIComponent(escape(atob($('bkText').value.trim()))));if(typeof v!=='object'||!('xp' in v))throw 0;S=Object.assign(blank(),v);save();renderHome();$('bkMsg').textContent='Progress restored.'}catch(e){$('bkMsg').textContent='That code didn\'t work. Check you pasted the whole thing.'}};
+
+// =============== PLAY ===============
+const play=$('play'),cv=$('cv'),ctx=cv.getContext('2d'),stage=$('stage'),pp=$('ppanel');
+let R=null,cur=null,view={s:1,x:0,y:0},imgs={},layer='ref',timerRAF=0;
+function img(b,k){const key=b+k;if(!imgs[key]){const i=new Image();i.onload=draw;i.src=`maps/${b}_${k}.jpg`;imgs[key]=i}return imgs[key]}
+function resize(){const r=stage.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);draw()}
+function fitBox(){const r=stage.getBoundingClientRect();let x0=0,y0=0,x1=W,y1=H;
+  if(R&&R.scope!=='page'&&cur){const P=BX[cur].poly;x0=Math.min(...P.map(p=>p[0]))-40;x1=Math.max(...P.map(p=>p[0]))+40;y0=Math.min(...P.map(p=>p[1]))-40;y1=Math.max(...P.map(p=>p[1]))+40}
+  const s=Math.min(r.width/((x1-x0)*IS),r.height/((y1-y0)*IS));view={s,x:r.width/2-(x0+x1)/2*IS*s,y:r.height/2-(y0+y1)/2*IS*s};clamp();draw()}
+function minS(){const r=stage.getBoundingClientRect();return Math.min(r.width/(W*IS),r.height/(H*IS))}
+function clamp(){const r=stage.getBoundingClientRect(),w=W*IS*view.s,h=H*IS*view.s;
+  view.x=w<r.width?(r.width-w)/2:Math.min(0,Math.max(r.width-w,view.x));view.y=h<r.height?(r.height-h)/2:Math.min(0,Math.max(r.height-h,view.y))}
+function zoomAt(f,cx,cy){const r=stage.getBoundingClientRect();if(cx==null){cx=r.width/2;cy=r.height/2}
+  const ns=Math.max(minS(),Math.min(minS()*10,view.s*f));view.x=cx-(cx-view.x)*ns/view.s;view.y=cy-(cy-view.y)*ns/view.s;view.s=ns;clamp();draw()}
+const toMap=(px,py)=>[(px-view.x)/view.s/IS,(py-view.y)/view.s/IS];
+function paintRoad(r,col){const rad=Math.max(1.6,2.1/view.s);ctx.globalAlpha=.9;ctx.fillStyle=col;for(let i=0;i<r.length;i+=2){ctx.beginPath();ctx.arc(r[i]*IS,r[i+1]*IS,rad,0,7);ctx.fill()}ctx.globalAlpha=1}
+function draw(){
+  if(!cur)return;const d=devicePixelRatio||1;ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#0b0f26';ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.setTransform(view.s*d,0,0,view.s*d,view.x*d,view.y*d);
+  const im=img(cur,layer);if(im.complete&&im.naturalWidth)ctx.drawImage(im,0,0,W*IS,H*IS);
+  if(R&&R.hide){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#7cf3ff';ctx.font=`900 ${90*d}px Rubik,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.globalAlpha=.25;ctx.clearRect(0,0,cv.width,cv.height);ctx.fillStyle='#0b0f26';ctx.fillRect(0,0,cv.width,cv.height);ctx.fillStyle='#7cf3ff';ctx.fillText('?',cv.width/2,cv.height/2);ctx.globalAlpha=1;return}
+  if(R&&R.scope!=='page'&&R.mode!=='study'){ctx.save();ctx.beginPath();ctx.rect(0,0,W*IS,H*IS);BX[cur].poly.forEach((p,i)=>i?ctx.lineTo(p[0]*IS,p[1]*IS):ctx.moveTo(p[0]*IS,p[1]*IS));ctx.closePath();ctx.fillStyle='rgba(15,19,48,.16)';ctx.fill('evenodd');ctx.restore()}
+  if(!R)return;
+  const paint=R.paint[cur]||{};Object.entries(paint).forEach(([n,c])=>{const s=BX[cur].s.find(x=>x.n===n);if(s)paintRoad(geom(s),COL[c])});
+  if(R.q&&R.q.b===cur&&R.q.show)paintRoad(R.mode==='study'?R.q.s.r:geom(R.q.s),COL[R.q.show]);
+  pins().forEach(p=>{const rad=(p.on?15:12)/view.s;p.pts.forEach(([x,y])=>{
+    ctx.beginPath();ctx.arc(x*IS,y*IS,rad,0,7);ctx.fillStyle=p.on?COL.cy:'#14213d';ctx.fill();ctx.lineWidth=2.5/view.s;ctx.strokeStyle='#fff';ctx.stroke();
+    ctx.fillStyle=p.on?'#0f1330':'#fff';ctx.font=`900 ${(p.on?14:12)/view.s}px Rubik,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(p.t,x*IS,y*IS+.5/view.s)})});
+  (R.marks||[]).forEach(m=>{ctx.beginPath();ctx.arc(m.x*IS,m.y*IS,8/view.s,0,7);ctx.fillStyle=COL[m.c];ctx.fill();ctx.lineWidth=2.5/view.s;ctx.strokeStyle='#fff';ctx.stroke()});
+}
+// gestures
+const ptrs=new Map();let down=null,pinch=null;
+const loc=e=>{const r=stage.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+stage.addEventListener('pointerdown',e=>{if(e.target.closest('.ztools'))return;stage.setPointerCapture(e.pointerId);const p=loc(e);ptrs.set(e.pointerId,p);
+  if(ptrs.size===1)down={x:p.x,y:p.y,vx:view.x,vy:view.y,moved:false};
+  if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,s:view.s};if(down)down.moved=true}});
+stage.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;const p=loc(e);ptrs.set(e.pointerId,p);
+  if(ptrs.size===2&&pinch){const[a,b]=[...ptrs.values()];zoomAt(pinch.s*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d/view.s,(a.x+b.x)/2,(a.y+b.y)/2)}
+  else if(ptrs.size===1&&down){const dx=p.x-down.x,dy=p.y-down.y;if(Math.hypot(dx,dy)>7)down.moved=true;if(down.moved){view.x=down.vx+dx;view.y=down.vy+dy;clamp();draw()}}});
+const up=e=>{if(!ptrs.has(e.pointerId))return;ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;if(!ptrs.size&&down){if(!down.moved){const p=loc(e);tap(p.x,p.y)}down=null}};
+stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',up);
+stage.addEventListener('wheel',e=>{e.preventDefault();const p=loc(e);zoomAt(e.deltaY<0?1.15:1/1.15,p.x,p.y)},{passive:false});
+$('zin').onclick=()=>zoomAt(1.5);$('zout').onclick=()=>zoomAt(1/1.5);$('zfit').onclick=fitBox;
+let lastSz='';new ResizeObserver(()=>{if(play.hidden)return;const r=stage.getBoundingClientRect(),k=Math.round(r.width)+'x'+Math.round(r.height);if(k===lastSz)return;lastSz=k;resize();if(cur)fitBox()}).observe(stage);
+addEventListener('resize',()=>{if(!play.hidden){resize();fitBox()}});
+const mks=s=>(R&&R.scope!=='page'&&s.mb)?s.mb:(s.mp||[]);
+function pins(){if(!R||R.done||R.hide||R.mode==='study'||!cur)return[];const out=[];
+  if(R.mode==='test'){R.qs.forEach((q,i)=>{if(q.b===cur&&!q.res)out.push({q,s:q.s,pts:mks(q.s),t:i+1,on:q===R.q})});return out}
+  const q=R.q;if(!q||q.res||q.b!==cur)return out;
+  if(q.kind==='tap'){const done=R.paint[cur]||{};boxStreets(cur,R.scope).forEach(s=>{if(!done[s.n])out.push({s,pts:mks(s),t:'?',on:false})});return out}
+  if(q.kind==='type'||q.kind==='choice')out.push({s:q.s,pts:mks(q.s),t:'?',on:true});return out}
+const geom=s=>(R&&R.scope!=='page'&&s.rb)?s.rb:s.r;
+function distTo(x,y,s){let best=1e9;const r=geom(s);for(let i=0;i<r.length;i+=2){const d=Math.hypot(r[i]-x,r[i+1]-y);if(d<best)best=d}return best}
+
+// ---------- building runs ----------
+function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function weakPick(list,n,rand=Math.random){ // list of {b,s}; weighted toward weak/unseen
+  const w=list.map(x=>{const m=sm(x.b,x.s);return m==null?1.6:0.3+(1-m)*2.2});const out=[];const L=list.slice(),Wt=w.slice();
+  while(out.length<n&&L.length){let t=Wt.reduce((a,v)=>a+v,0),r=rand()*t,i=0;for(;i<L.length;i++){r-=Wt[i];if(r<=0)break}i=Math.min(i,L.length-1);out.push(L[i]);L.splice(i,1);Wt.splice(i,1)}return out}
+const shuffle=(a,rand=Math.random)=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function allInBox(){const L=[];ORDER.forEach(b=>boxStreets(b,'box').forEach(s=>L.push({b,s})));return L}
+function start(cfg){
+  const R0={...cfg,scope:cfg.scope||'box',input:cfg.input||'type',paint:{},marks:[],i:0,score:0,max:0,pen:0,missed:[],xp:0};
+  let qs=[];
+  if(cfg.mode==='test'){qs=boxStreets(cfg.box,'box').filter(s=>s.mb&&s.mb.length).map(s=>({b:cfg.box,s}));
+    qs.sort((a,c)=>(Math.round(a.s.mb[0][1]/60)-Math.round(c.s.mb[0][1]/60))||a.s.mb[0][0]-c.s.mb[0][0]);qs.forEach(q=>q.kind='type');}
+  else if(cfg.mode==='name'||cfg.mode==='find'){const kind=cfg.mode==='find'?'tap':R0.input;
+    if(cfg.box==='all')qs=weakPick(allInBox().concat(R0.scope==='page'?[]:[]),15);
+    else{const L=boxStreets(cfg.box,R0.scope).map(s=>({b:cfg.box,s}));qs=weakPick(L,L.length)}
+    if(cfg.box==='all')qs.sort((a,c)=>ORDER.indexOf(a.b)-ORDER.indexOf(c.b));
+    qs.forEach(q=>q.kind=kind)}
+  else if(cfg.mode==='which'){qs=weakPick(allInBox(),12).map(q=>({...q,kind:'box'}))}
+  else if(cfg.mode==='daily'){const t=today();if(!S.daily||S.daily.date!==t){const rand=rng([...t].reduce((a,c)=>a*31+c.charCodeAt(0),7));
+      const pick=weakPick(allInBox(),10,rand);S.daily={date:t,done:false,q:pick.map((q,i)=>[q.b,q.s.n,i%2?'tap':'type'])};save()}
+    qs=S.daily.q.map(([b,n,k])=>({b,s:BX[b].s.find(s=>s.n===n),kind:k})).filter(q=>q.s)}
+  if(!qs.length){openSheet(`<h2>No streets here</h2><div class="sub" style="margin-top:8px">Box ${esc(cfg.box)} has no named streets inside its red box. Try "Whole page" or another box.</div><div class="rowbtns"><button class="btn" onclick="this.closest('.sheet').hidden=true">OK</button></div>`);return}
+  qs.forEach(q=>{q.miss=0;q.res=null});R0.qs=qs;R=R0;
+  $('pTitle').firstChild.textContent=MODES[cfg.mode].t;play.hidden=false;document.body.style.overflow='hidden';
+  cur=null;R.t0=performance.now();tick();resize();next();
+}
+function tick(){cancelAnimationFrame(timerRAF);const f=()=>{if(!R||R.done)return;$('pTime').textContent=fmt((performance.now()-R.t0)/1000+R.pen);timerRAF=requestAnimationFrame(f)};f()}
+function setBox(b){layer=R.scope==='page'?'blank':'ref';if(cur!==b){cur=b;$('pBox').textContent=b;fitBox()}else draw()}
+function hud(){$('pScore').textContent=R.score;const left=R.qs.filter(q=>!q.res).length;$('pLeft').textContent=left;$('pBar').style.width=(100*(R.qs.length-left)/R.qs.length)+'%';
+  $('pSub').textContent=R.box&&R.box!=='all'?'Box '+R.box+(R.scope==='page'?' · whole page':' · red box'):'All boxes'}
+function next(){
+  R.marks=[];let q;if(R.mode==='test'){if(R.q&&!R.q.res)q=R.q;else{const i0=R.q?R.qs.indexOf(R.q):-1;for(let k=1;k<=R.qs.length;k++){const c=R.qs[(i0+k)%R.qs.length];if(!c.res){q=c;break}}}}else q=R.qs[R.i];
+  if(!q){return finish()}
+  R.q=q;q.show=q.kind==='tap'||q.kind==='box'?null:'cy';hud();
+  if(q.kind==='box'){R.hide=true;$('pBox').textContent='?';draw()}else{R.hide=false;setBox(q.b)}
+  // keep test marker in view
+  if(R.mode==='test'){const r=stage.getBoundingClientRect(),[x,y]=q.s.mb[0],px=x*IS*view.s+view.x,py=y*IS*view.s+view.y;if(px<20||py<20||px>r.width-20||py>r.height-20)fitBox()}
+  panel();draw();
+}
+function triesHTML(q){return `<div class="tries">${[0,1,2].map(i=>`<i style="background:${i<q.miss?COL[RES[i+1]]:'#2e3778'}"></i>`).join('')}</div>`}
+function panel(){
+  const q=R.q,n=R.mode==='test'?R.qs.indexOf(q)+1:null;
+  if(q.kind==='tap'){pp.innerHTML=`<div style="display:flex;align-items:center"><div class="prompt">Tap a ? on this street</div>${triesHTML(q)}</div><div class="target">${esc(q.s.n)}</div><div class="fb" id="fb"></div>${IDK}`}
+  else if(q.kind==='box'){const ch=boxChoices(q);pp.innerHTML=`<div style="display:flex;align-items:center"><div class="prompt">Which box is this street in?</div>${triesHTML(q)}</div><div class="target">${esc(q.s.n)}</div><div class="choices" id="ch">${ch.map(b=>`<button data-b="${b}">Box ${b}</button>`).join('')}</div><div class="fb" id="fb"></div>${IDK}`;
+    $('ch').querySelectorAll('button').forEach(b=>b.onclick=()=>guessBox(b))}
+  else if(q.kind==='choice'){pp.innerHTML=`<div style="display:flex;align-items:center"><div class="prompt">What street is highlighted?</div>${triesHTML(q)}</div><div class="choices" id="ch">${nameChoices(q).map(t=>`<button>${esc(t)}</button>`).join('')}</div><div class="fb" id="fb"></div>${IDK}`;
+    $('ch').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(q.res||b.disabled)return;if(b.textContent===q.s.n){b.classList.add('win');resolve(true)}else{b.disabled=true;b.classList.add('t'+(q.miss+1));wrong(`Not ${b.textContent}`)}})}
+  else{pp.innerHTML=`<div style="display:flex;align-items:center"><div class="prompt">${n?'Street #'+n+' — what is it?':'What street is highlighted?'}</div>${triesHTML(q)}</div><div class="arow" style="margin-top:6px"><input id="ans" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" placeholder="Full name, e.g. S Oak St" enterkeyhint="go"><button class="btn go" id="chk">Check</button></div><div class="fb" id="fb"></div>${IDK}
+   ${R.mode==='test'?'<div class="sub" style="font-size:13px;margin-top:6px">Tap any number on the map to jump to it.</div>':''}`;
+    $('chk').onclick=checkType;$('ans').onkeydown=e=>{if(e.key==='Enter')checkType()};if(!matchMedia('(pointer:coarse)').matches)$('ans').focus()}
+  const g=$('idk');if(g)g.onclick=()=>{if(q.res)return;if(q.kind==='box')boxChoices(q);q.miss=3;resolve(false)};
+}
+const IDK='<button class="btn" id="idk" style="width:100%;margin-top:8px">I don\'t know</button>';
+function nameChoices(q){const all=BX[q.b].s.filter(s=>s.n!==q.s.n),suf=words(q.s.n).slice(-1)[0];
+  const sim=shuffle(all.filter(s=>words(s.n).slice(-1)[0]===suf)),rest=shuffle(all.filter(s=>words(s.n).slice(-1)[0]!==suf));
+  return shuffle([q.s.n,...[...sim,...rest].slice(0,3).map(s=>s.n)])}
+function boxChoices(q){if(q.ch)return q.ch;const right=new Set(ORDER.filter(b=>BX[b].s.some(s=>s.b&&s.n===q.s.n)));
+  const c=BX[q.b].c,others=ORDER.filter(b=>!right.has(b)).sort((a,b)=>Math.hypot(BX[a].c[0]-c[0],BX[a].c[1]-c[1])-Math.hypot(BX[b].c[0]-c[0],BX[b].c[1]-c[1]));
+  q.right=right;q.ch=shuffle([q.b,...shuffle(others.slice(0,6)).slice(0,3)]);return q.ch}
+function guessBox(btn){const q=R.q;if(q.res||btn.disabled)return;const b=btn.dataset.b;
+  if(q.right.has(b)){btn.classList.add('win');resolve(true)}else{btn.disabled=true;btn.classList.add('t'+(q.miss+1));q.miss++;R.pen+=PEN;popup('+'+PEN+'s',COL.r);
+    if(q.miss>=2){q.miss=3;$('ch').querySelectorAll('button').forEach(x=>{if(q.right.has(x.dataset.b))x.classList.add('win')});resolve(false)}else fb(`Not Box ${b}. One more try.`,'y');refreshTries()}}
+function checkType(){const q=R.q;if(q.res)return;const v=$('ans').value.trim();if(!v)return;
+  if(norm(v)===norm(q.s.n))return resolve(true);
+  wrong(core(v)&&core(v)===core(q.s.n)?'Almost — check the direction (N/S/E/W) and the type (St, Dr, Ct…)':`Not "${v}"`);$('ans').select()}
+function fb(t,c){const f=$('fb');if(f){f.textContent=t;f.style.color=COL[c]||'var(--ink)'}}
+function refreshTries(){const t=pp.querySelector('.tries');if(t)t.outerHTML=triesHTML(R.q)}
+function wrong(msg){const q=R.q;q.miss++;R.pen+=PEN;popup('+'+PEN+'s',COL.r);
+  if(q.miss>=3){resolve(false);return}
+  const c=RES[q.miss];if(q.kind!=='tap')q.show=c;draw();fb(msg+(q.miss===1?' — 2 tries left':' — last try'),c);refreshTries()}
+function tap(x,y){
+  if(!R||R.done)return;
+  if(R.mode==='study'){[x,y]=toMap(x,y);const n=BX[cur].s.map(s=>({s,d:distTo(x,y,s)})).sort((a,b)=>a.d-b.d)[0];R.q=n&&n.d<12?{b:cur,s:n.s,show:'cy'}:null;$('stName').textContent=R.q?R.q.s.n+(R.q.s.b?' · in red box':''):'Tap a road';draw();return}
+  // x,y are screen px here; hit-test pins only
+  let hit=null,bd=26;pins().forEach(p=>p.pts.forEach(([mx,my])=>{const d=Math.hypot(mx*IS*view.s+view.x-x,my*IS*view.s+view.y-y);if(d<bd){bd=d;hit=p}}));
+  if(!hit)return;
+  if(R.mode==='test'){if(hit.q!==R.q){R.q=hit.q;next()}return}
+  const q=R.q;if(!q||q.kind!=='tap'||q.res)return;
+  if(hit.s===q.s){R.marks=[];resolve(true);return}
+  const[mx,my]=hit.pts[0];R.marks=[{x:mx,y:my,c:RES[Math.min(3,q.miss+1)]}];draw();
+  wrong(`That's ${hit.s.n}`);
+}
+function popup(t,c){const p=document.createElement('div');p.className='pop';p.textContent=t;p.style.color=c;stage.appendChild(p);setTimeout(()=>p.remove(),950)}
+function resolve(ok){
+  const q=R.q;q.res=ok?RES[q.miss]:'r';q.show=q.kind==='box'?q.res:q.res;
+  const pts=ok?PTS[q.miss]:0;R.score+=pts;R.max+=100;if(!ok)R.missed.push(q);
+  const xp=ok?[10,6,3][q.miss]:0;R.xp+=xp;
+  (R.paint[q.b]=R.paint[q.b]||{})[q.s.n]=q.res;
+  // stats
+  const k=skey(q.b,q.s),st=S.st[k]||(S.st[k]={a:0,c:0,h:[]});st.a++;if(ok&&!q.miss)st.c++;st.h.push(ok?[1,.6,.3][q.miss]:0);if(st.h.length>5)st.h.shift();save();
+  hud();draw();refreshTries();
+  if(ok){popup('+'+pts,COL[q.res]);fb(['Perfect!','Got it on try 2','Got it on try 3'][q.miss]+' — '+q.s.n,q.res)}
+  else fb(`It's ${q.s.n}`+(q.kind==='box'?` (Box ${[...q.right].join(', ')})`:''),'r');
+  pp.querySelectorAll('input,#chk,#idk').forEach(x=>x.disabled=true);const ik=$('idk');if(ik)ik.remove();
+  if(q.kind==='box')$('ch').querySelectorAll('button').forEach(x=>{x.disabled=true;if(q.right.has(x.dataset.b))x.classList.add('win')});
+  if(q.kind==='box'){R.hide=false;cur=null;setBox(q.b)}
+  if(q.kind==='choice'&&!ok)pp.querySelectorAll('#ch button').forEach(x=>{if(x.textContent===q.s.n)x.classList.add('win')});
+  if(!ok){q.show='r';draw()}
+  const go=()=>{if(R&&R.q===q){if(R.mode!=='test')R.i++;next()}};
+  if(ok){setTimeout(go,q.kind==='box'?1100:850)}
+  else{const b=document.createElement('button');b.className='btn go';b.style.cssText='width:100%;margin-top:8px';b.textContent='Next ›';b.onclick=go;pp.appendChild(b);b.focus()}
+}
+function finish(){
+  R.done=true;const time=(performance.now()-R.t0)/1000+R.pen,pct=R.max?R.score/R.max:0,d=today();
+  const run={m:R.mode,b:R.mode==='test'||(R.box&&R.box!=='all'&&(R.mode==='name'||R.mode==='find'))?R.box:'all',score:R.score,pct:Math.round(pct*1000)/1000,time:Math.round(time*10)/10,d,n:R.qs.length};
+  const same=S.runs.filter(r=>r.m===run.m&&r.b===run.b);const best=same.sort((a,b)=>b.pct-a.pct||a.time-b.time)[0];
+  const newBest=!best||run.pct>best.pct||(run.pct===best.pct&&run.time<best.time);
+  let bonus=20+(newBest&&same.length?25:0);if(R.mode==='daily'&&!S.daily.done){S.daily.done=true;bonus+=50}
+  S.xp+=R.xp+bonus;pqAdd(R.xp+bonus);S.runs.push(run);if(S.runs.length>300)S.runs.splice(0,S.runs.length-300);
+  if(run.b!=='all'){(S.tests[run.b]=S.tests[run.b]||[]).push({pct:run.pct,time:run.time,d,m:run.m});if(S.tests[run.b].length>40)S.tests[run.b].shift()}
+  if(!S.days.includes(d))S.days.push(d);if(S.days.length>400)S.days.shift();save();
+  $('pBar').style.width='100%';$('pTime').textContent=fmt(time);R.q=null;draw();
+  const miss=[...new Set(R.missed.map(q=>q.s.n+(run.b==='all'?' ('+q.b+')':'')))];
+  pp.innerHTML=`<div class="result">${newBest?'<span class="badge">NEW PERSONAL BEST</span>':''}<h2>${Math.round(pct*100)}%</h2>
+   <div class="big"><div><b>${R.score}</b><span>Points</span></div><div><b>${fmt(time)}</b><span>Time (+${R.pen}s misses)</span></div><div><b>+${R.xp+bonus}</b><span>XP earned</span></div></div>
+   ${best&&!newBest?`<div class="sub" style="margin-bottom:6px">Best to beat: ${Math.round(best.pct*100)}% in ${fmt(best.time)}</div>`:''}
+   <div class="missed">${miss.length?'<b>Missed:</b> '+miss.map(esc).join(', '):'Clean run — no misses 🔥'}</div>
+   <div class="rowbtns" style="margin-top:4px"><button class="btn" id="rHome">Home</button><button class="btn go" id="rAgain">Play again</button></div>
+   ${R.mode==='test'?`<button class="btn" id="rNext" style="width:100%;margin-top:8px">Next box ›</button>`:''}</div>`;
+  $('rHome').onclick=quit;$('rAgain').onclick=()=>{const c={mode:R.mode,box:R.box,scope:R.scope,input:R.input};start(c)};
+  const nb=$('rNext');if(nb)nb.onclick=()=>{let i=ORDER.indexOf(R.box);do{i=(i+1)%ORDER.length}while(!boxStreets(ORDER[i],'box').some(s=>s.mb));start({mode:'test',box:ORDER[i]})};
+}
+function quit(){cancelAnimationFrame(timerRAF);R=null;play.hidden=true;document.body.style.overflow='';renderHome()}
+$('pClose').onclick=quit;
+
+// ---------- study ----------
+function study(b){R={mode:'study',hide:false,scope:'box',paint:{},qs:[],box:b,done:false};play.hidden=false;document.body.style.overflow='hidden';
+  $('pTitle').firstChild.textContent='Study';$('pSub').textContent='Box '+b;['pScore','pTime','pLeft'].forEach(i=>$(i).textContent='—');$('pBar').style.width='0';
+  cur=null;resize();layer='labeled';cur=b;$('pBox').textContent=b;fitBox();
+  pp.innerHTML=`<div class="seg" id="stSeg" style="display:flex"><button data-v="labeled" aria-pressed="true" style="flex:1">All names</button><button data-v="ref" aria-pressed="false" style="flex:1">Box names hidden</button><button data-v="blank" aria-pressed="false" style="flex:1">No names</button></div>
+   <div class="target" id="stName" style="font-size:20px;margin-top:10px">Tap a road</div>
+   <div class="rowbtns" style="margin-top:4px"><button class="btn" id="stPrev">‹ Box</button><button class="btn" id="stNext">Box ›</button></div>`;
+  $('stSeg').querySelectorAll('button').forEach(x=>x.onclick=()=>{layer=x.dataset.v;$('stSeg').querySelectorAll('button').forEach(y=>y.setAttribute('aria-pressed',y===x));draw()});
+  const mv=dlt=>{const i=(ORDER.indexOf(cur)+dlt+ORDER.length)%ORDER.length;cur=ORDER[i];R.box=cur;R.q=null;$('pBox').textContent=cur;$('pSub').textContent='Box '+cur;$('stName').textContent='Tap a road';fitBox()};
+  $('stPrev').onclick=()=>mv(-1);$('stNext').onclick=()=>mv(1);
+}
+
+renderHome();route();
+}
+</script>
+</body>
+</html>
