@@ -1,0 +1,952 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta charset="utf-8">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><title>Protocol Quest</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion-leaning study game for a 22-year-old paramedic: loud, rewarding, never childish
+   IDEA a night-shift arcade built on the CFD protocol binder: each book section is its own coloured world
+   PICTURE the rank ring + XP bar up top, then the live card / call being played, drawn large
+   COLOUR night-navy ground #0f1330, panels #1a2050, section colours from the book pushed bright: cardiac blue, medical green, resp orange, OB purple, trauma red, pharm pink
+   TYPE Rubik 900 display + Rubik 400/600 text
+   LAYOUT laptop: hero stats band, section tiles in a 3-col grid; play screens centred 760px. Phone: stacked, sticky stat bar */
+:root{color-scheme:dark;--bg:#0f1330;--bg2:#141a3e;--panel:#1a2050;--panel2:#232a63;--line:#2e3778;--ink:#f3f5ff;--mute:#a6addb;--gold:#ffd23f;--ok:#3ddc84;--bad:#ff5a6a;--xp:#7cf3ff;
+--card:#4da3ff;--med:#3ddc84;--resp:#ff9f1c;--ob:#b980ff;--trau:#ff5252;--app:#5ce1e6;--pol:#c0c6e0;--proc:#ffd23f;--pharm:#ff6bd6;--calls:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:auto}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;background-image:radial-gradient(1200px 600px at 85% -10%,#2a1f6b 0,transparent 60%),radial-gradient(900px 500px at -10% 10%,#0f3a5c 0,transparent 55%);background-attachment:fixed;min-height:100svh}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+a{color:var(--xp)}
+.gut{padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+h1,h2,h3{font-weight:900;letter-spacing:-.02em;line-height:1.05;margin:0}
+/* top bar */
+body::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top,0px);background:#0b0f26;z-index:30}
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:rgba(11,15,38,.86);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.topin{display:flex;align-items:center;gap:12px;padding-block:10px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:900;font-size:19px;letter-spacing:-.02em;white-space:nowrap}
+.brand svg{width:30px;height:30px}
+.chips{margin-left:auto;display:flex;gap:8px;align-items:center}
+.chip{display:flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 11px 5px 8px;font-weight:700;font-size:14px;white-space:nowrap}
+.chip svg{width:18px;height:18px}
+.chip.fire{color:#ffb347}.chip.bolt{color:var(--xp)}.chip.lv{color:var(--gold)}
+.chip.cold{color:var(--mute)}
+nav.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding-bottom:8px}
+nav.tabs a{color:var(--mute);text-decoration:none;font-weight:700;font-size:15px;padding:7px 14px;border-radius:999px;white-space:nowrap}
+nav.tabs a[aria-current]{background:var(--ink);color:var(--bg)}
+nav.tabs a:hover:not([aria-current]){color:var(--ink);background:var(--panel)}
+main{padding-block:22px 80px}
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media(min-width:880px){.hero{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}}
+.panel{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:22px;padding:20px}
+.rank{display:flex;gap:20px;align-items:center}
+.ring{position:relative;width:132px;height:132px;flex:none}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .lvl{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.ring .lvl b{display:block;font-size:44px;font-weight:900;line-height:1}
+.ring .lvl span{font-size:12px;color:var(--mute);font-weight:600}
+.rank h2{font-size:clamp(28px,3.6vw,40px)}
+.rank .sub{color:var(--mute);margin-top:4px}
+.bar{height:12px;border-radius:99px;background:#0b0f26;overflow:hidden;border:1px solid var(--line)}
+.bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#7cf3ff,#b980ff,#ff6bd6);transition:width .6s}
+.goal{margin-top:16px}
+.goal .row{display:flex;justify-content:space-between;font-size:14px;color:var(--mute);margin-bottom:6px}
+.goal .row b{color:var(--ink)}
+.week{display:flex;gap:6px;margin-top:14px}
+.week div{flex:1;text-align:center;font-size:11px;color:var(--mute);font-weight:600}
+.week i{display:block;height:30px;border-radius:9px;background:#0b0f26;border:1px solid var(--line);margin-bottom:4px;display:grid;place-items:center}
+.week i.on{background:linear-gradient(180deg,#ffb347,#ff5a6a);border-color:transparent}
+.week i.today{outline:2px solid var(--gold);outline-offset:1px}
+.quick{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.qbtn{position:relative;overflow:hidden;text-align:left;border-radius:18px;padding:16px;min-height:118px;color:#0f1330;font-weight:800;display:flex;flex-direction:column;justify-content:space-between;transition:transform .12s}
+.qbtn:hover{transform:translateY(-2px)}
+.qbtn:active{transform:translateY(1px)}
+.qbtn small{display:block;font-weight:600;font-size:13px;opacity:.8}
+.qbtn big{font-size:20px;line-height:1.1;display:block}
+.qbtn svg{position:absolute;right:-8px;bottom:-10px;width:84px;height:84px;opacity:.28}
+.qbtn .tag{position:absolute;top:12px;right:12px;background:#0f1330;color:var(--gold);font-size:11px;padding:2px 8px;border-radius:99px;font-weight:800}
+h2.sec{font-size:26px;margin:34px 0 14px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+h2.sec small{font-size:14px;color:var(--mute);font-weight:500;letter-spacing:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:14px}
+.tile{position:relative;text-align:left;border-radius:20px;padding:18px;background:var(--panel);border:1px solid var(--line);overflow:hidden;min-height:150px;display:flex;flex-direction:column;gap:6px;transition:transform .12s,border-color .12s}
+.tile:hover{transform:translateY(-3px);border-color:var(--c)}
+.tile::before{content:"";position:absolute;inset:0 0 auto 0;height:6px;background:var(--c)}
+.tile .ic{width:46px;height:46px;border-radius:14px;background:color-mix(in srgb,var(--c) 22%,transparent);color:var(--c);display:grid;place-items:center}
+.tile .ic svg{width:28px;height:28px}
+.tile h3{font-size:22px;margin-top:6px}
+.tile .meta{color:var(--mute);font-size:14px}
+.tile .bar{height:8px;margin-top:auto}
+.tile .bar i{background:var(--c)}
+.tile .pct{position:absolute;top:18px;right:18px;font-weight:900;font-size:20px;color:var(--c)}
+/* section page */
+.band{border-radius:24px;padding:22px;background:linear-gradient(135deg,color-mix(in srgb,var(--c) 32%,var(--panel)),var(--panel));border:1px solid color-mix(in srgb,var(--c) 50%,var(--line));display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}
+.band h1{font-size:clamp(30px,4.5vw,46px)}
+.band p{margin:6px 0 0;color:var(--mute)}
+.seg{display:inline-flex;background:#0b0f26;border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button{padding:7px 14px;border-radius:999px;font-weight:700;font-size:14px;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--c,var(--ink));color:#0f1330}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:800;border-radius:14px;padding:11px 18px;background:var(--panel2);border:1px solid var(--line);min-height:44px;white-space:nowrap;transition:transform .1s}
+.btn:hover{border-color:var(--ink)}
+.btn:active{transform:translateY(1px)}
+.btn.go{background:var(--c,var(--gold));color:#0f1330;border-color:transparent;box-shadow:0 4px 0 color-mix(in srgb,var(--c,var(--gold)) 55%,#000)}
+.btn.go:active{box-shadow:0 1px 0 color-mix(in srgb,var(--c,var(--gold)) 55%,#000);transform:translateY(3px)}
+.btn.sm{padding:7px 12px;min-height:36px;font-size:14px;border-radius:11px}
+.btn svg{width:18px;height:18px}
+.plist{display:grid;gap:10px;margin-top:16px}
+.prow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
+.prow .age{font-size:11px;font-weight:800;padding:3px 8px;border-radius:99px;background:#0b0f26;color:var(--c);white-space:nowrap}
+.prow h3{font-size:18px;font-weight:700;letter-spacing:-.01em}
+.prow .meta{font-size:13px;color:var(--mute);display:flex;gap:10px;align-items:center;margin-top:4px;flex-wrap:wrap}
+.stars{display:inline-flex;gap:2px}
+.stars svg{width:16px;height:16px}
+.prow .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.prow .mbar{height:6px;width:120px;max-width:30vw}
+.prow .mbar i{background:var(--c)}
+a.prow:hover{border-color:var(--c)}
+.prow .chev{font-size:28px;color:var(--mute);font-weight:300}
+.pact .drill{display:flex;flex-direction:column;gap:4px;font-size:17px}
+.pact .drill svg{width:24px;height:24px;color:var(--c,var(--xp))}
+a.qbtn{color:#0f1330}
+.band h1{overflow-wrap:anywhere}
+@media(max-width:640px){.prow{grid-template-columns:minmax(0,1fr)}.prow .acts{justify-content:flex-start}.prow .age{justify-self:start}a.prow{grid-template-columns:minmax(0,1fr) auto;row-gap:8px}a.prow .age{grid-column:1/-1}a.prow .chev{grid-column:2;grid-row:2}}
+@media(max-width:600px){nav.tabs{gap:0;justify-content:space-between}nav.tabs a{font-size:13.5px;padding:7px 9px}}
+/* play overlay */
+.play{position:fixed;inset:0;z-index:40;background:var(--bg);overflow-y:auto;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.play[hidden]{display:none}
+.phead{display:flex;align-items:center;gap:12px;padding-block:14px;max-width:820px;margin:0 auto}
+.phead .x{width:40px;height:40px;border-radius:12px;background:var(--panel);display:grid;place-items:center;flex:none}
+.phead .x svg{width:20px;height:20px}
+.phead .bar{flex:1;height:14px}
+.phead .bar i{background:var(--c,var(--xp))}
+.hearts{display:flex;gap:2px;color:var(--bad)}
+.hearts svg{width:22px;height:22px}
+.hearts .lost{color:#3a4180}
+.combo{font-weight:900;color:var(--gold);min-width:44px;text-align:right}
+.stage{max-width:820px;margin:0 auto;padding-bottom:40px}
+.qcard{background:var(--panel);border:1px solid var(--line);border-radius:26px;overflow:hidden;box-shadow:0 18px 50px -20px #000}
+.qtop{background:var(--c);color:#0f1330;padding:10px 18px;font-weight:800;font-size:14px;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.qtop button{background:rgba(15,19,48,.18);border-radius:8px;padding:3px 10px;font-weight:800;font-size:13px}
+.qbody{padding:clamp(20px,4vw,34px)}
+.qq{font-size:clamp(22px,3.2vw,30px);font-weight:800;line-height:1.2;letter-spacing:-.01em}
+.qhint{color:var(--mute);font-size:14px;margin-top:8px;font-weight:600}
+.opts{display:grid;gap:10px;margin-top:20px}
+.opt{display:flex;align-items:center;gap:12px;text-align:left;background:var(--bg2);border:2px solid var(--line);border-radius:16px;padding:13px 16px;font-size:17px;font-weight:600;min-height:56px;transition:border-color .1s,background .1s}
+.opt:hover:not(:disabled){border-color:var(--c)}
+.opt .k{flex:none;width:28px;height:28px;border-radius:9px;border:2px solid var(--line);display:grid;place-items:center;font-size:13px;font-weight:800;color:var(--mute)}
+.opt.sel{border-color:var(--c);background:color-mix(in srgb,var(--c) 14%,var(--bg2))}
+.opt.sel .k{background:var(--c);border-color:var(--c);color:#0f1330}
+.opt.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 16%,var(--bg2))}
+.opt.right .k{background:var(--ok);border-color:var(--ok);color:#0f1330}
+.opt.wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 16%,var(--bg2))}
+.opt.wrong .k{background:var(--bad);border-color:var(--bad);color:#0f1330}
+.opt.miss{border-style:dashed;border-color:var(--ok)}
+.opt:disabled{cursor:default}
+.fb{margin-top:18px;border-radius:16px;padding:14px 16px;font-size:15px;line-height:1.45}
+.fb.good{background:color-mix(in srgb,var(--ok) 15%,transparent);border:1px solid color-mix(in srgb,var(--ok) 50%,transparent)}
+.fb.badf{background:color-mix(in srgb,var(--bad) 13%,transparent);border:1px solid color-mix(in srgb,var(--bad) 50%,transparent)}
+.fb b{display:block;font-size:18px;margin-bottom:4px}
+.fb .src{display:block;margin-top:6px;font-size:13px;color:var(--mute)}
+.pfoot{position:sticky;bottom:0;padding:14px 0 calc(14px + env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,transparent,var(--bg) 30%)}
+.pfoot .btn{width:100%;font-size:18px;min-height:56px}
+/* flashcard */
+.flash{min-height:340px;display:flex;flex-direction:column;justify-content:center;gap:18px;cursor:pointer;text-align:center}
+.flash .qq{font-size:clamp(22px,3vw,30px)}
+.flash .ans{font-size:clamp(22px,3vw,30px);font-weight:800;color:var(--c)}
+.flash .note{color:var(--mute);font-size:15px}
+.flash .tap{color:var(--mute);font-size:13px;font-weight:700;letter-spacing:.02em}
+.grade{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grade .btn{min-height:56px;font-size:17px}
+.grade .again{--c:var(--bad)}.grade .gotit{--c:var(--ok)}
+/* results */
+.res{text-align:center;padding:30px 10px}
+.res .big{font-size:clamp(64px,12vw,110px);font-weight:900;line-height:1;background:linear-gradient(90deg,#7cf3ff,#ffd23f,#ff6bd6);-webkit-background-clip:text;background-clip:text;color:transparent}
+.res h2{font-size:30px;margin-top:8px}
+.res .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:18px 0}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 16px;min-width:110px}
+.stat b{display:block;font-size:26px;font-weight:900}
+.stat span{font-size:12px;color:var(--mute);font-weight:600}
+.misses{text-align:left;margin-top:18px;display:grid;gap:8px}
+.misses div{background:var(--panel);border-radius:14px;padding:12px 14px;font-size:15px}
+.misses b{display:block}
+/* pharm */
+.chipsrow{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+.fchip{padding:8px 14px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-weight:700;font-size:14px;color:var(--mute)}
+.fchip[aria-pressed=true]{background:var(--pharm);color:#0f1330;border-color:transparent}
+.drugs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:12px}
+.drug{text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 16px;display:flex;flex-direction:column;gap:4px;min-height:112px;transition:transform .12s,border-color .12s}
+.drug:hover{transform:translateY(-2px);border-color:var(--pharm)}
+.drug b{font-size:18px;font-weight:800}
+.drug small{color:var(--mute);font-size:13px}
+.drug .bar{height:6px;margin-top:auto}
+.drug .bar i{background:var(--pharm)}
+.drills{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:10px;margin-top:14px}
+.drill{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;text-align:left;font-weight:800;transition:border-color .12s}
+.drill:hover{border-color:var(--pharm)}
+.drill small{display:block;color:var(--mute);font-weight:500;font-size:13px;margin-top:2px}
+.dhero{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media(min-width:880px){.dhero{grid-template-columns:minmax(0,1fr) 300px}}
+.prof{display:grid;gap:12px;margin-top:16px}
+.psec{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
+.psec h3{font-size:15px;font-weight:800;color:var(--pharm);margin-bottom:8px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.psec h3 .badge{font-size:11px;color:var(--mute);font-weight:700;background:#0b0f26;border-radius:99px;padding:2px 8px}
+.psec ul{margin:0;padding-left:18px}
+.psec li{margin:3px 0}
+.psec p{margin:0}
+.scroll{overflow-x:auto}
+table.doses{width:100%;border-collapse:collapse;font-size:14px}
+table.doses th{text-align:left;color:var(--mute);font-weight:700;font-size:12px;padding:6px 8px;border-bottom:1px solid var(--line)}
+table.doses td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+table.doses td.d{font-weight:700;color:var(--ink)}
+table.doses td.n{color:var(--mute);font-size:13px}
+.flag{color:var(--gold)}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 0;display:flex;gap:10px}.stack td::before{content:attr(data-l);color:var(--mute);font-size:12px;font-weight:700;min-width:62px}}
+/* calls */
+.calls{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+.call{text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:8px;position:relative;overflow:hidden;transition:transform .12s}
+.call:hover{transform:translateY(-2px)}
+.call::after{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--c)}
+.call .top2{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.call .disp{font-size:12px;font-weight:800;color:var(--c);letter-spacing:.02em}
+.call h3{font-size:20px}
+.call .vit{font-family:ui-monospace,Menlo,monospace;font-size:13px;color:#9ff5c8;background:#08240f;border-radius:10px;padding:7px 10px}
+.call p{margin:0;color:var(--mute);font-size:14px}
+.monitor{background:#050a14;border:1px solid #1d3b2a;border-radius:18px;padding:14px 16px;margin-bottom:14px;font-family:ui-monospace,Menlo,monospace}
+.monitor .vit{color:#69ff9e;font-size:15px;font-weight:700}
+.monitor p{margin:8px 0 0;color:#cfe;font-family:Rubik,system-ui,sans-serif;font-size:15px}
+.monitor svg{width:100%;height:44px;display:block;margin-top:8px}
+/* rapid */
+.timer{font-size:clamp(48px,10vw,80px);font-weight:900;text-align:center;line-height:1;color:var(--gold)}
+.wt{display:inline-block;background:var(--gold);color:#0f1330;border-radius:12px;padding:2px 10px;font-weight:900}
+/* me */
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr));gap:12px}
+.bdg{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;display:flex;gap:12px;align-items:center;opacity:.45}
+.bdg.on{opacity:1;border-color:var(--gold)}
+.bdg .ic{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#0b0f26;color:var(--gold);flex:none}
+.bdg .ic svg{width:24px;height:24px}
+.bdg b{display:block;font-size:15px}
+.bdg small{color:var(--mute);font-size:12px}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(calc(100% + 60px));opacity:0;background:var(--ink);color:var(--bg);font-weight:800;padding:12px 18px;border-radius:16px;z-index:60;transition:transform .35s cubic-bezier(.2,1.4,.4,1);display:flex;gap:10px;align-items:center;max-width:92vw}
+.toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+.toast svg{width:22px;height:22px;color:#e09a00}
+.xpfloat{position:fixed;z-index:70;pointer-events:none;font-weight:900;font-size:22px;color:var(--xp);text-shadow:0 2px 8px #000;animation:fl 1s ease-out forwards}
+@keyframes fl{to{transform:translateY(-60px);opacity:0}}
+canvas#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:80}
+.modal{position:fixed;inset:0;z-index:50;background:rgba(5,8,20,.85);display:flex;flex-direction:column}
+.modal[hidden]{display:none}
+.modal .mh{display:flex;align-items:center;gap:10px;padding:12px max(16px,env(safe-area-inset-left,0px));padding-top:calc(12px + env(safe-area-inset-top,0px));background:#0b0f26}
+.modal .mb{flex:1;overflow:auto;padding:12px;-webkit-overflow-scrolling:touch}
+.modal img{display:block;margin:0 auto 12px;width:100%;max-width:900px;border-radius:8px;background:#fff}
+.seqlist{display:grid;gap:10px;margin-top:18px}
+.seqitem{display:flex;gap:12px;align-items:center;text-align:left;background:var(--bg2);border:2px solid var(--line);border-radius:16px;padding:12px 14px;font-weight:600;font-size:16px}
+.seqitem .n{flex:none;width:30px;height:30px;border-radius:50%;background:#0b0f26;display:grid;place-items:center;font-weight:900;color:var(--mute)}
+.seqitem.done{border-color:var(--ok)}
+.seqitem.done .n{background:var(--ok);color:#0f1330}
+.seqitem.bad{border-color:var(--bad)}.seqitem.bad .n{background:var(--bad);color:#0f1330}
+.seqitem.shake{animation:sh .35s}
+.lv{font-size:11px;font-weight:900;border-radius:6px;padding:1px 6px;color:#0f1330;flex:none}
+.lv.D{background:#c0c6e0}.lv.B{background:#3ddc84}.lv.A{background:#ffd23f}.lv.P{background:#ff5a6a}
+@keyframes sh{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.empty{color:var(--mute);padding:20px;text-align:center}
+.note{font-size:13px;color:var(--mute)}
+svg.ecg{width:100%;height:150px;display:block;border-radius:10px}
+.monitor svg.ecg{height:110px}
+.ecg12{display:block;width:100%;min-width:760px;border-radius:10px}
+.ecgbox{margin:4px 0 6px}
+.ecgbox .scroll{border-radius:10px}
+.phases{display:flex;gap:4px;margin-bottom:10px;overflow-x:auto;scrollbar-width:none}
+.phases span{flex:1;min-width:max-content;text-align:center;font-size:11px;font-weight:800;padding:5px 8px;border-radius:99px;background:#0b0f26;color:var(--mute)}
+.phases span.on{background:var(--gold);color:#0f1330}.phases span.done{color:var(--ok)}
+.info{background:#0b1a33;border:1px solid #23406e;border-radius:14px;padding:12px 14px;margin-bottom:12px;font-size:15px}
+.info b{display:block;font-size:12px;color:var(--xp);letter-spacing:.04em;margin-bottom:2px}
+.astfield{position:relative;height:min(46svh,380px);border-radius:22px;overflow:hidden;background:radial-gradient(circle at 50% 120%,#1d2a6e,#070a1c 70%);border:1px solid var(--line)}
+.astfield::before{content:"";position:absolute;inset:0;background-image:radial-gradient(1px 1px at 20% 30%,#fff8,transparent),radial-gradient(1px 1px at 70% 60%,#fff6,transparent),radial-gradient(1.5px 1.5px at 40% 80%,#fff7,transparent),radial-gradient(1px 1px at 85% 20%,#fff8,transparent);background-size:220px 160px}
+.rock{position:absolute;top:0;width:min(78%,420px);max-width:calc(98% - var(--x,0%));background:radial-gradient(circle at 30% 30%,#8a7bd0,#4b3f8f);color:#fff;border-radius:28px 40px 30px 44px;padding:14px 16px;font-weight:700;font-size:15px;line-height:1.3;box-shadow:0 0 0 3px #b980ff55,0 10px 30px #000a;transition:transform .3s,opacity .3s}
+.rock.boom{transform:scale(1.4) rotate(8deg);opacity:0}
+.station{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:54px;height:54px;color:#7cf3ff}
+.station svg{width:100%;height:100%}
+.shields{position:absolute;right:12px;top:12px;display:flex;gap:4px}
+.shields i{width:14px;height:14px;border-radius:50%;background:#3a4180}.shields i.on{background:#7cf3ff;box-shadow:0 0 8px #7cf3ff}
+.astfb{position:absolute;left:12px;right:12px;bottom:70px;background:var(--bad);color:#0f1330;font-weight:800;border-radius:12px;padding:8px 12px;text-align:center}
+.shake{animation:sh .35s}
+.matchgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(max-width:600px){.matchgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.mtile{min-height:96px;border-radius:16px;padding:10px;font-size:14px;font-weight:600;line-height:1.25;background:var(--panel);border:2px solid var(--line);transition:transform .1s,opacity .25s}
+.mtile.a{background:#0f3b3b;color:#bdfcf0;border-color:#1f6b63}
+.mtile.q{font-weight:700}
+.mtile.sel{border-color:#ff6bd6;transform:scale(1.03)}
+.mtile.gone{opacity:0;pointer-events:none}
+.mtile.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 30%,var(--panel))}
+.mtile.bad{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 25%,var(--panel))}
+.swans{margin-top:16px;font-size:clamp(20px,3vw,26px);font-weight:800;color:#3ddc84;background:#0b0f26;border-radius:14px;padding:14px 16px}
+.dchart{border-radius:12px;border:1px solid var(--line)}
+.dtab{border-collapse:separate;border-spacing:0;font-size:13px;min-width:100%}
+.dtab th,.dtab td{border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:0;text-align:center}
+.dtab .hcell{position:sticky;left:0;z-index:1;background:var(--panel2);text-align:left;padding:6px 10px;font-weight:700;min-width:150px;white-space:nowrap}
+.dtab .hcell small{color:var(--gold);font-weight:600}
+.dtab.full .ccell{height:150px;vertical-align:bottom;padding:6px 2px;background:var(--panel2)}
+.dtab.full .ccell span{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;font-weight:700;font-size:12px}
+.dtab:not(.full) .ccell{background:var(--panel2);padding:8px;font-weight:700;white-space:normal}
+.dcell{width:100%;min-width:44px;height:40px;font-weight:900;font-size:16px;color:var(--ink);background:transparent}
+.dcell:hover:not(:disabled){background:#ffffff10}
+.dcell.ok{background:color-mix(in srgb,var(--ok) 28%,transparent)}
+.dcell.bad{background:color-mix(in srgb,var(--bad) 30%,transparent);font-size:13px}
+.dcell s{opacity:.6}
+.dtab.row,.dtab.col{max-width:520px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:600px){.brand span{display:none}.chip{padding:4px 9px 4px 6px;font-size:13px}.rank{gap:14px}.ring{width:104px;height:104px}.ring .lvl b{font-size:34px}main{padding-top:16px}}
+</style>
+
+<header class="top gut">
+  <div class="wrap">
+    <div class="topin">
+      <div class="brand"><svg viewBox="0 0 32 32"><path d="M16 2l11 4v9c0 7-5 12-11 15C10 27 5 22 5 15V6z" fill="#ff5252"/><path d="M14 9h4v5h5v4h-5v5h-4v-5H9v-4h5z" fill="#fff"/></svg><span>Protocol Quest</span></div>
+      <div class="chips">
+        <div class="chip fire" id="cStreak" title="Day streak"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2s5 5 5 10a5 5 0 01-10 0c0-2 1-3 1-3s0 2 2 3c0-4 2-6 2-10z"/></svg><span>0</span></div>
+        <div class="chip bolt" id="cXP" title="Total XP"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg><span>0</span></div>
+        <div class="chip lv" id="cLv" title="Level"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z"/></svg><span>1</span></div>
+      </div>
+    </div>
+    <nav class="tabs" aria-label="Sections"><a href="#home" data-r="home">Home</a><a href="#book" data-r="book">Protocols</a><a href="#pharm" data-r="pharm">Pharm</a><a href="#practice" data-r="practice">Practice</a><a href="#calls" data-r="calls">Calls</a><a href="streets/index.html">Streets</a><a href="#me" data-r="me">Profile</a></nav>
+  </div>
+</header>
+
+<main class="gut"><div class="wrap" id="view"><p class="empty">Loading your protocols…</p></div></main>
+
+<div class="play" id="play" hidden></div>
+<div class="modal" id="modal" hidden><div class="mh"><button class="btn sm" id="mClose">Close</button><b id="mTitle"></b></div><div class="mb" id="mBody"></div></div>
+<div class="toast" id="toast"></div>
+<canvas id="fx"></canvas>
+
+<script>
+{
+/* ---------------- helpers ---------------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const dayKey=off=>{const d=new Date();d.setDate(d.getDate()+off);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const STOP=new Set('the and for with what which when your from that this into must after before over under than then only dose doses given give adult pediatric peds patient patients protocol cfd max per may also used use not are can each other more less'.split(' '));
+const words=s=>new Set(String(s).toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>=4&&!STOP.has(w)));
+const overlap=(a,bset)=>{for(const w of words(a))if(bset.has(w))return true;return false};
+const IC={
+ heart:'<path d="M12 21s-8-5.3-8-11a4.5 4.5 0 018-2.8A4.5 4.5 0 0120 10c0 5.7-8 11-8 11z" fill="currentColor"/>',
+ med:'<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="currentColor"/>',
+ lung:'<path d="M11 3v8c-1-2-3-4-5-4-2 0-3 4-3 8 0 3 1 5 3 5 3 0 5-2 5-6m2-11v8c1-2 3-4 5-4 2 0 3 4 3 8 0 3-1 5-3 5-3 0-5-2-5-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+ baby:'<circle cx="12" cy="7" r="4" fill="currentColor"/><path d="M5 21c0-4 3-7 7-7s7 3 7 7z" fill="currentColor"/>',
+ bandage:'<path d="M4 15l11-11a3 3 0 014 4L8 19a3 3 0 01-4-4z" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="#0f1330"/><circle cx="10" cy="14" r="1.2" fill="#0f1330"/><circle cx="14" cy="10" r="1.2" fill="#0f1330"/>',
+ book:'<path d="M4 4h7a3 3 0 013 3v13a2 2 0 00-2-2H4zM20 4h-5a3 3 0 00-1 .2V20a2 2 0 012-2h4z" fill="currentColor"/>',
+ shield:'<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z" fill="currentColor"/>',
+ tool:'<path d="M14 6a4 4 0 015 5l-9 9-4-4 9-9a4 4 0 01-1-1zM5 17l2 2-3 1z" fill="currentColor"/>',
+ pill:'<rect x="3" y="8" width="18" height="8" rx="4" fill="currentColor"/><path d="M12 8v8" stroke="#0f1330" stroke-width="2"/>',
+ siren:'<path d="M6 18V12a6 6 0 0112 0v6z" fill="currentColor"/><rect x="4" y="18" width="16" height="3" rx="1" fill="currentColor"/><path d="M12 2v3M3 7l2 2M21 7l-2 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+ bolt:'<path d="M13 2L4 14h6l-1 8 9-12h-6z" fill="currentColor"/>',
+ star:'<path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z" fill="currentColor"/>',
+ x:'<path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>',
+ cards:'<rect x="3" y="6" width="13" height="15" rx="2" fill="currentColor" opacity=".5"/><rect x="8" y="3" width="13" height="15" rx="2" fill="currentColor"/>',
+ quiz:'<circle cx="12" cy="12" r="9" fill="currentColor"/><path d="M9.5 9.5a2.5 2.5 0 115 0c0 1.5-2.5 2-2.5 3.5M12 16.5v.5" stroke="#0f1330" stroke-width="2" stroke-linecap="round" fill="none"/>',
+ list:'<path d="M8 6h13M8 12h13M8 18h13" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><circle cx="4" cy="6" r="1.6" fill="currentColor"/><circle cx="4" cy="12" r="1.6" fill="currentColor"/><circle cx="4" cy="18" r="1.6" fill="currentColor"/>',
+ page:'<path d="M6 2h9l5 5v15H6z" fill="currentColor"/><path d="M15 2v5h5" fill="#0f1330" opacity=".4"/>',
+ fire:'<path d="M12 2s5 5 5 10a5 5 0 01-10 0c0-2 1-3 1-3s0 2 2 3c0-4 2-6 2-10z" fill="currentColor"/>',
+ trophy:'<path d="M7 3h10v5a5 5 0 01-10 0zM4 4h3v3a3 3 0 01-3-3zM20 4h-3v3a3 3 0 003-3zM10 14h4v3h3v3H7v-3h3z" fill="currentColor"/>',
+ clock:'<circle cx="12" cy="12" r="9" fill="currentColor"/><path d="M12 7v5l3 2" stroke="#0f1330" stroke-width="2" stroke-linecap="round" fill="none"/>',
+ heartS:'<path d="M12 21s-8-5.3-8-11a4.5 4.5 0 018-2.8A4.5 4.5 0 0120 10c0 5.7-8 11-8 11z" fill="currentColor"/>'
+};
+const svg=(n,cls='')=>`<svg viewBox="0 0 24 24" class="${cls}">${IC[n]}</svg>`;
+
+/* ---------------- data ---------------- */
+const SECS=[
+ {id:'card',name:'Cardiac',ic:'heart',blurb:'Arrest, post-ROSC, brady, chest pain, LVAD, NCT, WCT, electrical therapy'},
+ {id:'med',name:'Medical',ic:'med',blurb:'Airway, AMS, allergic, diabetic, sepsis, OD, pain, seizure, stroke and more'},
+ {id:'resp',name:'Respiratory',ic:'lung',blurb:'Asthma / COPD, CHF, reactive airway disease'},
+ {id:'ob',name:'OB & Newborn',ic:'baby',blurb:'Childbirth, OB emergencies, newly born resuscitation'},
+ {id:'trau',name:'Trauma',ic:'bandage',blurb:'Burns, bites, drowning, entrapment, arrest, spinal and more'},
+ {id:'app',name:'Appendices',ic:'book',blurb:'Infusion charts, formulary pearls, age-based ref, PPE, LVAD guide'},
+ {id:'pol',name:'Policies',ic:'shield',blurb:'Medical Standards Policies 1–20'},
+ {id:'proc',name:'Procedures',ic:'tool',blurb:'Standard Procedures 1–48'}
+];
+const SEC=Object.fromEntries(SECS.map(s=>[s.id,s]));
+const BOOK={pol:[["Air Evacuation",8],["Geographical Area",9],["Destination Decisions",10],["Trauma Criteria",11],["ESRD Patients During Disasters",12],["Mental Health Transport",13],["Law Enforcement Custody",14],["Freestanding ERs for 911",15],["Criteria for Death / Withholding",16],["Discontinuation of Resuscitation",17],["DNR and Advance Directives",18,19],["Documentation of the PCR",20],["Initial Patient Contact",21],["Patient / No Patient",22],["Mini Mental Status",23],["Poison Center",24],["Safe Transport of Pediatrics",25],["Neglect / Abuse Reporting",26],["Scope of Practice",27],["Vital Signs",28]],
+proc:[["CPAP",29],["Bougie",30],["Orotracheal Intubation",31],["Needle Cricothyrotomy",32],["Surgical Cricothyrotomy",33],["Suctioning – Basic",34],["Suctioning – Tracheal",35],["Air-Q Airway",36],["Capnography",37],["Nebulizer Therapy",38],["Pulse Oximetry",39],["APGAR",40],["Blood Glucose",41],["Rapid NIHSS",42],["ECG & 12-Lead Placement",43],["Glasgow Coma Score",44],["Pediatric Assessment",45],["12-Lead & Code STEMI",46],["AED",47],["Manual Defibrillation",48],["Double Sequential Defib",49],["External Pacing",50],["Synchronized Cardioversion",51],["SQ and IM Injections",52],["Restraints",53],["Chest Decompression",54],["Childbirth",55],["CPR Standards",56],["Digital Block",57],["Gastric Tube",58],["LUCAS Device",59],["Medication Administration",60,62],["Spinal Precautions",63],["Splinting",64],["Video Laryngoscope",65],["Ventilator",66],["Blood Draw",67],["Central Line Maintenance",68],["External Jugular",69],["Existing Catheters",70],["Intraosseous",71],["Wound Cleaning",72],["Wound Packing",73],["SAM Pelvic Sling",74],["Slishman Traction Splint",75],["Tourniquet C-A-T",76],["Tourniquet SWAT-T",77],["Non-Lethal LE Weapons",78]]};
+let PROTOS=[],DRUGS=[],CALLS=[],CARDS=new Map(),RAPID=[];
+
+/* ---------------- state + sync ---------------- */
+const RANKS=['Probie','EMT','EMT-B Pro','AEMT','Paramedic','Senior Medic','FTO','Lieutenant','Captain','Battalion Chief','Deputy Chief','Medical Director'];
+const lvXP=n=>50*n*(n+1); // xp needed to reach level n+1
+const levelOf=xp=>{let n=0;while(xp>=lvXP(n+1))n++;return n+1};
+const blank=()=>({v:1,recent:[],xp:0,streak:0,best:0,last:'',days:{},box:{},seen:{},badges:{},calls:{},stats:{ans:0,right:0,cards:0,rapidBest:0,comboBest:0},daily:'',updatedAt:0});
+let S=blank();
+try{const raw=localStorage.getItem('pq.state');if(raw)S=Object.assign(blank(),JSON.parse(raw))}catch(e){}
+let dbRef=null,syncTimer=null,writing=false,dirty=false,syncState='local';
+function save(){
+  S.updatedAt=Date.now();
+  try{localStorage.setItem('pq.state',JSON.stringify(S))}catch(e){}
+  dirty=true;clearTimeout(syncTimer);syncTimer=setTimeout(flush,2500);
+}
+async function flush(){
+  if(!dbRef||writing||!dirty)return;
+  writing=true;dirty=false;
+  try{await dbRef.set(JSON.parse(JSON.stringify(S)));syncState='synced'}catch(e){syncState='local';dirty=true}
+  writing=false;if(dirty){clearTimeout(syncTimer);syncTimer=setTimeout(flush,4000)}
+}
+(async()=>{
+  try{
+    if(!window.claude?.use)return;
+    const user=await window.claude.use('user');const db=await window.claude.use('db');
+    if(!user||!db)return;
+    const uid=await user.id();if(!uid)return;
+    dbRef=db.collection('data/users/'+uid).doc('progress');
+    const snap=await dbRef.get();
+    if(snap.exists&&!snap.metadata?.fromCache){
+      const r=snap.data()||{};
+      if((r.updatedAt||0)>(S.updatedAt||0)){S=Object.assign(blank(),JSON.parse(JSON.stringify(r)));try{localStorage.setItem('pq.state',JSON.stringify(S))}catch(e){};syncState='synced';hud();route();}
+      else if((S.updatedAt||0)>(r.updatedAt||0)){dirty=true;flush()}
+      else syncState='synced';
+    }else if(!snap.exists&&S.updatedAt){dirty=true;flush()}
+    else syncState='synced';
+    if(location.hash==='#me')route();
+  }catch(e){}
+})();
+
+function addXP(n,ev){
+  n=Math.round(n);if(n<=0)return;
+  const before=levelOf(S.xp);
+  S.xp+=n;const t=today();
+  S.days[t]=(S.days[t]||0)+n;
+  if(S.last!==t){S.streak=(S.last===dayKey(-1))?S.streak+1:1;S.last=t;S.best=Math.max(S.best,S.streak)}
+  const ks=Object.keys(S.days).sort();while(ks.length>60)delete S.days[ks.shift()];
+  if(ev){const f=document.createElement('div');f.className='xpfloat';f.textContent='+'+n+' XP';f.style.left=(ev.clientX||innerWidth/2)-30+'px';f.style.top=(ev.clientY||innerHeight/2)-30+'px';document.body.appendChild(f);setTimeout(()=>f.remove(),1000)}
+  const after=levelOf(S.xp);
+  if(after>before){confetti();toast('star','Level '+after+'! You are now '+RANKS[Math.min(after-1,RANKS.length-1)]);beep(880,.15);setTimeout(()=>beep(1320,.2),140)}
+  if((S.days[t]||0)>=50&&(S.days[t]-n)<50){toast('fire','Daily goal hit — streak secured!')}
+  checkBadges();save();hud();
+}
+function hud(){
+  $('#cStreak span').textContent=S.last===today()||S.last===dayKey(-1)?S.streak:0;
+  $('#cStreak').classList.toggle('cold',S.last!==today());
+  $('#cXP span').textContent=S.xp.toLocaleString();
+  $('#cLv span').textContent=levelOf(S.xp);
+}
+
+/* ---------------- badges ---------------- */
+const BADGES=[
+ ['first','First Shift','Earn your first XP',s=>s.xp>0,'bolt'],
+ ['s3','Three-Peat','3-day streak',s=>s.best>=3,'fire'],
+ ['s7','Full Rotation','7-day streak',s=>s.best>=7,'fire'],
+ ['s30','Iron Medic','30-day streak',s=>s.best>=30,'fire'],
+ ['c50','Card Shark','Mark 50 cards known',s=>Object.values(s.box).filter(b=>b>=2).length>=50,'cards'],
+ ['c500','Walking Protocol','Mark 500 cards known',s=>Object.values(s.box).filter(b=>b>=2).length>=500,'book'],
+ ['combo10','On Fire','10-answer combo',s=>s.stats.comboBest>=10,'bolt'],
+ ['call1','First Call','Finish a call',s=>Object.keys(s.calls).length>=1,'siren'],
+ ['callP','Textbook Call','Finish a call with zero mistakes',s=>Object.values(s.calls).some(c=>c.best===100),'trophy'],
+ ['callAll','Every Call','Finish every call',s=>CALLS.length&&Object.keys(s.calls).length>=CALLS.length,'siren'],
+ ['rapid10','Fast Math','Score 10+ in Rapid Fire',s=>s.stats.rapidBest>=10,'clock'],
+ ['xp1k','1K Club','Earn 1,000 XP',s=>s.xp>=1000,'star'],
+ ['xp5k','Veteran','Earn 5,000 XP',s=>s.xp>=5000,'trophy'],
+ ['daily','Daily Grind','Complete a Daily Challenge',s=>!!s.daily,'star']
+];
+function checkBadges(){for(const [id,name,,test,ic] of BADGES){if(!S.badges[id]&&test(S)){S.badges[id]=today();setTimeout(()=>{toast(ic,'Badge unlocked: '+name);confetti()},400)}}}
+
+/* ---------------- fx ---------------- */
+let actx=null,muted=false;try{muted=localStorage.getItem('pq.mute')==='1'}catch(e){}
+function beep(f,d=.08,type='sine'){if(muted)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();o.type=type;o.frequency.value=f;g.gain.value=.06;o.connect(g);g.connect(actx.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,actx.currentTime+d);o.stop(actx.currentTime+d+.02)}catch(e){}}
+const good=()=>{beep(660,.08);setTimeout(()=>beep(990,.12),80)},bad=()=>beep(180,.2,'square');
+let tt;function toast(ic,msg){const t=$('#toast');t.innerHTML=svg(ic)+'<span>'+esc(msg)+'</span>';t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2600)}
+function confetti(){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const c=$('#fx'),x=c.getContext('2d');c.width=innerWidth;c.height=innerHeight;
+  const cols=['#7cf3ff','#ffd23f','#ff6bd6','#3ddc84','#ff9f1c','#b980ff'];
+  const P=Array.from({length:140},()=>({x:innerWidth/2,y:innerHeight*.35,vx:(Math.random()-.5)*14,vy:Math.random()*-14-4,s:4+Math.random()*6,c:pick(cols),r:Math.random()*6}));
+  let f=0;(function loop(){x.clearRect(0,0,c.width,c.height);P.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.45;p.r+=.2;x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-p.s/2,-p.s/2,p.s,p.s*.6);x.restore()});if(++f<110)requestAnimationFrame(loop);else x.clearRect(0,0,c.width,c.height)})();
+}
+
+/* ---------------- mastery ---------------- */
+const boxOf=id=>S.box[id]||0;
+const mastery=cards=>cards.length?cards.reduce((a,c)=>a+Math.min(boxOf(c.id),3)/3,0)/cards.length:0;
+const starsOf=m=>m>=.999?3:m>=.67?2:m>=.34?1:0;
+const starsHTML=m=>{const n=starsOf(m);return '<span class="stars">'+[0,1,2].map(i=>`<svg viewBox="0 0 24 24" style="color:${i<n?'var(--gold)':'#3a4180'}">${IC.star}</svg>`).join('')+'</span>'};
+const ageLabel=a=>a==='A'?'ADULT':a==='P'?'PEDS':'ALL AGES';
+
+/* ---------------- question builders ---------------- */
+function atoms(a){
+  if(/\d,\d/.test(a))return null;
+  const parts=[];let d=0,cur='';for(const ch of a){if(ch==='('||ch==='[')d++;if(ch===')'||ch===']')d--;if((ch===','||ch===';')&&d===0){parts.push(cur);cur=''}else cur+=ch}parts.push(cur);
+  const out=parts.map(x=>x.trim().replace(/^(and|or)\s+/i,'').replace(/\.$/,'')).filter(Boolean);
+  if(out.length<3||out.some(x=>x.length>48||x.length<2))return null;
+  return out.map(x=>x[0].toUpperCase()+x.slice(1));
+}
+
+/* ---- plausible distractors ---- */
+function fmtN(x,orig){if(/\./.test(orig)||x<1)return String(+x.toPrecision(2));return String(Math.round(x))}
+function mutate(a){
+  const out=[];const push=v=>{if(v&&v!==a&&!out.includes(v))out.push(v)};
+  const stepOf=n=>n>=100?(n>=500?100:25):n>=10?5:n>=1?1:n>=.1?.05:.005;
+  const RG=/(\d+(?:\.\d+)?)(\s*[–-]\s*)(\d+(?:\.\d+)?)/g;const taken=[];
+  for(const m of [...a.matchAll(RG)]){
+    taken.push([m.index,m.index+m[0].length]);
+    const lo=parseFloat(m[1]),hi=parseFloat(m[3]);if(!(hi>lo))continue;const st=stepOf(hi);
+    for(const [x,y] of shuffle([[lo-st,hi-st],[lo+st,hi+st],[lo,hi+st],[lo-st,hi],[lo+st,hi]])){if(x>0&&y>x)push(a.slice(0,m.index)+fmtN(x,m[1])+m[2]+fmtN(y,m[3])+a.slice(m.index+m[0].length))}
+  }
+  const nums=[...a.matchAll(/\d+(?:\.\d+)?/g)].filter(m=>!taken.some(([x,y])=>m.index>=x&&m.index<y)&&!/^-?lead/i.test(a.slice(m.index+m[0].length))&&(!/[A-Za-z]$/.test(a.slice(Math.max(0,m.index-1),m.index))||/D$/.test(a.slice(Math.max(0,m.index-1),m.index))));
+  for(const m of shuffle(nums).slice(0,2)){
+    const n=parseFloat(m[0]);if(!isFinite(n)||n===0)continue;const step=stepOf(n);
+    const cs=shuffle([n*2,n/2,n+step,n-step]).concat(n<1?[n*10,n/10]:[n*1.5]);
+    for(const c of cs){if(c<=0)continue;const v=fmtN(c,m[0]);if(v!==m[0])push(a.slice(0,m.index)+v+a.slice(m.index+m[0].length))}
+  }
+  const sw=[[/\bmcg\b/,'mg'],[/\bmg\b(?!\/)/,'mcg'],[/≥/,'≤'],[/≤/,'≥'],[/ < /,' > '],[/ > /,' < '],[/\bIV\/IO\b/,'IM'],[/\bIM\b/,'IV/IO'],[/\bLevel II\b/,'Level I'],[/\bLevel I\b/,'Level II'],[/\bslow\b/i,'rapid'],[/\brapid\b/i,'slow'],[/1:1,000/,'1:10,000'],[/1:10,000/,'1:1,000'],[/\bAdult\b/,'Pediatric']];
+  for(const [r,v] of shuffle(sw))if(r.test(a))push(a.replace(r,v));
+  return out;
+}
+const SPLIT=/, (?:or |and )?(?![^(]*\))/;
+function listVariant(a,cand){
+  const parts=a.split(SPLIT);if(parts.length<3)return null;
+  const num=/\d/.test(a);const avg=a.length/parts.length;
+  const pool=cand.filter(o=>o.a.split(SPLIT).length>=3).flatMap(o=>o.a.split(SPLIT)).map(x=>x.trim()).filter(x=>x&&x.length>=5&&!/^[A-Z0-9\/ .]+$/.test(x)&&x.length<avg*2.2+8&&/\d/.test(x)===num&&!parts.includes(x)&&!/^(or|and)\b/.test(x));
+  if(!pool.length)return null;
+  const p=parts.slice();const k=1+Math.floor(Math.random()*(p.length-1));const rep=pick(pool);p[k]=rep;
+  let s=p.slice(0,-1).join(', ')+(/, or /.test(a)?', or ':/, and /.test(a)?', and ':', ')+p[p.length-1];return s;
+}
+function buildDis(a,cand,n=3){
+  const out=[];const al=a.toLowerCase();const add=x=>{if(x&&x.toLowerCase()!==al&&!out.includes(x))out.push(x)};
+  const m=mutate(a);const num=/\d/.test(a);
+  if(m.length){
+    add(m[0]);
+    const sib=cand.find(o=>/\d/.test(o.a)===num&&o.a!==a&&Math.abs(o.a.length-a.length)<a.length*.8+10);
+    if(sib){add(sib.a);add(mutate(sib.a)[0]||m[1])}
+    m.slice(1).forEach(add);
+  }else{
+    const lv=listVariant(a,cand);if(lv)add(lv);
+    const lv2=listVariant(a,cand);if(lv2)add(lv2);
+  }
+  for(const o of cand){if(out.length>=n)break;add(o.a)}
+  return shuffle(out.slice(0,n));
+}
+function cardQ(card,pool,color){
+  const at=atoms(card.a);
+  if(at&&Math.random()<.75){
+    const correct=shuffle(at).slice(0,Math.min(4,at.length));
+    const bag=new Set(at.flatMap(x=>[...words(x)]));
+    const hp=protoOf.get(card.id);const ord=shuffle(pool).sort((x,y)=>(protoOf.get(x.id)===hp?0:1)-(protoOf.get(y.id)===hp?0:1));const dis=[];for(const o of ord){if(o.id===card.id)continue;const oa=atoms(o.a);if(!oa)continue;for(const x of shuffle(oa)){if(dis.length>=Math.max(2,6-correct.length))break;if(!overlap(x,bag)&&!dis.includes(x)&&!at.includes(x))dis.push(x)}if(dis.length>=Math.max(2,6-correct.length))break}
+    {const nm=correct.map(x=>mutate(x)[0]).find(x=>x&&!at.includes(x));if(nm&&dis.length){dis[dis.length-1]=nm}}
+    if(dis.length>=2){const opts=shuffle([...correct,...dis]);return {multi:1,q:card.q,o:opts,c:opts.map((x,i)=>correct.includes(x)?i:-1).filter(i=>i>=0),x:'Full answer: '+card.a+(card.n?' — '+card.n:''),card,color,note:at.length>correct.length?'Only some correct items are shown.':''}}
+  }
+  const num=/\d/.test(card.a);
+  const cand=shuffle(pool.filter(o=>o.id!==card.id&&o.a!==card.a&&o.a.toLowerCase()!==card.a.toLowerCase()));
+  const home=protoOf.get(card.id);cand.sort((x,y)=>(protoOf.get(x.id)===home?0:1)-(protoOf.get(y.id)===home?0:1)||(/\d/.test(y.a)===num)-(/\d/.test(x.a)===num)||Math.abs(x.a.length-card.a.length)-Math.abs(y.a.length-card.a.length));
+  const dis=buildDis(card.a,cand.slice(0,30));
+  const opts=shuffle([card.a,...dis.slice(0,3)]);
+  return {q:card.q,o:opts,c:[opts.indexOf(card.a)],x:card.n?card.n:'',card,color};
+}
+const DRUGQ={
+ cls:{name:'Class',sub:'What family is it?'},
+ moa:{name:'Mechanism',sub:'How does it work?'},
+ ind:{name:'Indications',sub:'Select all that apply'},
+ dose:{name:'Dosages',sub:'Adult + peds doses'},
+ contra:{name:'Contraindications',sub:'Select all that apply'},
+ adv:{name:'Side effects',sub:'Select all that apply'},
+ onset:{name:'Onset / duration',sub:'How fast, how long'}
+};
+const contraAll=d=>[...new Set([...d.contra_cfd,...d.contra_ref])];
+const indAll=d=>[...new Set(d.doses.map(r=>r.ind))];
+function drugQ(d,kind){
+  const others=DRUGS.filter(o=>o.id!==d.id);
+  const multi=(list,label,getter,src)=>{
+    if(list.length<1)return null;
+    const correct=shuffle(list).slice(0,Math.min(4,list.length));
+    const bag=new Set(list.flatMap(x=>[...words(x)]));
+    const dis=[];for(const o of shuffle(others)){for(const x of shuffle(getter(o))){if(dis.length>=Math.max(2,6-correct.length))break;if(/hypersens|allerg/i.test(x))continue;if(!overlap(x,bag)&&!dis.includes(x)&&!list.includes(x))dis.push(x)}if(dis.length>=Math.max(2,6-correct.length))break}
+    const opts=shuffle([...correct,...dis]);
+    return {multi:1,q:label,o:opts,c:opts.map((x,i)=>correct.includes(x)?i:-1).filter(i=>i>=0),x:'All listed: '+list.join(' · '),src,drug:d.id,kind};
+  };
+  if(kind==='cls'){const cw=words(d.cls.replace(/schedule\s*\w+/ig,''));const dis=shuffle(others.filter(o=>o.cls&&!overlap(o.cls.replace(/schedule\s*\w+/ig,''),cw))).slice(0,3).map(o=>o.cls);const opts=shuffle([d.cls,...dis]);return {q:`What is the drug class of ${d.name}?`,o:opts,c:[opts.indexOf(d.cls)],x:d.cls,src:'ref',drug:d.id,kind}}
+  if(kind==='moa'){const rx=new RegExp(d.name.split(/[ (/]/)[0],'ig');const txt=d.moa.replace(rx,'this drug');const cw2=words(d.cls.replace(/schedule\s*\w+/ig,''));const okO=others.filter(o=>!overlap(o.cls.replace(/schedule\s*\w+/ig,''),cw2));const same=okO.filter(o=>o.cat===d.cat);const dis=shuffle(same.length>=3?same:okO).slice(0,3).map(o=>o.name);const opts=shuffle([d.name,...dis]);return {q:'Which drug works like this?',sub:txt,o:opts,c:[opts.indexOf(d.name)],x:d.name+': '+d.moa,src:'cfd',drug:d.id,kind}}
+  if(kind==='ind')return multi(indAll(d),`Which are CFD indications for ${d.name}?`,indAll,'cfd');
+  if(kind==='contra')return multi(contraAll(d),`Which are contraindications for ${d.name}?`,contraAll,'mix');
+  if(kind==='adv')return d.adverse.length?multi(d.adverse,`Which are side effects of ${d.name}?`,o=>o.adverse,'ref'):null;
+  if(kind==='onset'){if(!d.onset)return null;const dis=shuffle(others.filter(o=>o.onset&&o.onset!==d.onset)).slice(0,3).map(o=>o.onset);const opts=shuffle([d.onset,...dis]);return {q:`Onset / duration of ${d.name}?`,o:opts,c:[opts.indexOf(d.onset)],x:d.onset,src:'ref',drug:d.id,kind}}
+  if(kind==='dose'){
+    if(!d.doses.length)return null;const r=pick(d.doses);
+    const same=d.doses.filter(x=>x.dose!==r.dose).map(x=>x.dose);
+    const pool=[...new Set([...shuffle(same),...shuffle(DRUGS.flatMap(o=>o.doses.filter(x=>x.age===r.age).map(x=>x.dose)))])].filter(x=>x!==r.dose);
+    const opts=shuffle([r.dose,...buildDis(r.dose,pool.map(a=>({a})))]);
+    const extra=[r.rep&&('Repeat: '+r.rep),r.max&&('Max: '+r.max),r.notes].filter(Boolean).join(' · ');
+    return {q:`${r.age==='P'?'Pediatric':'Adult'} · ${r.form} — ${r.ind}: dose?`,o:opts,c:[opts.indexOf(r.dose)],x:extra,src:'cfd',drug:d.id,kind};
+  }
+}
+
+/* ---------------- play engine ---------------- */
+let G=null;
+function openPlay(html){const p=$('#play');p.innerHTML=html;p.hidden=false;document.body.style.overflow='hidden';p.scrollTop=0}
+function closePlay(){$('#play').hidden=true;$('#play').innerHTML='';document.body.style.overflow='';G=null;route()}
+function head(prog,color,extra=''){return `<div class="gut"><div class="phead" style="--c:${color}"><button class="x" data-act="quit" aria-label="Quit">${svg('x')}</button><div class="bar"><i style="width:${Math.round(prog*100)}%"></i></div>${extra}</div></div>`}
+function hearts(n){return `<div class="hearts">${[0,1,2].map(i=>`<svg viewBox="0 0 24 24" class="${i<n?'':'lost'}">${IC.heartS}</svg>`).join('')}</div>`}
+
+function startQuiz(title,color,makeQs,opts={}){
+  const qs=makeQs().filter(Boolean);
+  if(!qs.length){toast('quiz','Not enough material for a quiz here yet');return}
+  G={type:'quiz',title,color,qs,i:0,hearts:opts.noHearts?99:3,combo:0,right:0,xp:0,sel:new Set(),answered:false,miss:[],mult:opts.mult||1,daily:opts.daily,onDone:opts.onDone};
+  G.again=opts.noReplay?()=>startQuiz(title,color,makeQs,Object.assign({},opts,{mult:1,daily:0})):()=>startQuiz(title,color,makeQs,opts);
+  renderQ();
+}
+function renderQ(){
+  const g=G,q=g.qs[g.i];const col=q.color||g.color;
+  const comboTxt=g.combo>=3?`×${g.combo>=5?2:1.5}`:'';
+  let h=head(g.i/g.qs.length,col,(g.hearts<99?hearts(g.hearts):'')+`<div class="combo">${comboTxt}</div>`);
+  const srcTag=q.src==='ecg'?'Simulated tracing':q.src==='ref'?'Ref: StatPearls / FDA label':q.src==='mix'?'CFD + StatPearls / FDA':q.card?'Your protocol cards':'CFD protocols';
+  h+=`<div class="gut"><div class="stage" style="--c:${col}"><div class="qcard"><div class="qtop"><span>${esc(g.title)} · ${g.i+1}/${g.qs.length}</span><span>${esc(srcTag)}</span></div><div class="qbody">
+  <div class="qq">${esc(q.q)}</div>${q.html?`<div class="ecgbox">${q.html}</div>`:''}${q.sub?`<p class="qhint" style="color:var(--ink);font-weight:500;font-size:16px">${esc(q.sub)}</p>`:''}${q.multi?`<div class="qhint">Select all that apply${q.note?' · '+esc(q.note):''}</div>`:''}
+  <div class="opts">${q.o.map((o,i)=>{let cls='';if(g.answered){const isC=q.c.includes(i),isS=g.sel.has(i);cls=isC&&isS?'right':isS?'wrong':isC?'right miss':''}else if(g.sel.has(i))cls='sel';return `<button class="opt ${cls}" data-o="${i}" ${g.answered?'disabled':''}><span class="k">${q.multi?(g.answered&&q.c.includes(i)?'✓':''):'ABCDEF'[i]}</span><span>${esc(o)}</span></button>`}).join('')}</div>`;
+  if(g.answered){const ok=g.lastOk;h+=`<div class="fb ${ok?'good':'badf'}"><b>${ok?pick(['Nailed it.','Clean.','Textbook.','That’s the one.']):pick(['Not quite.','Close — review this.','Missed it.'])}</b>${esc(q.x||'')}${q.card?`<span class="src">${esc(protoName(q.card))}</span>`:''}</div>`}
+  h+=`</div></div><div class="pfoot">${g.answered?`<button class="btn go" data-act="next">${g.i+1<g.qs.length&&g.hearts>0?'Continue':'See results'}</button>`:q.multi?`<button class="btn go" data-act="check" ${g.sel.size?'':'disabled style="opacity:.5"'}>Check</button>`:''}</div></div></div>`;
+  openPlay(h);
+}
+const protoOf=new Map();const protoName=c=>{const p=protoOf.get(c.id);return p?`${ageLabel(p.age)} · ${p.name} · book p. ${p.p[0]}`:''};
+function answer(ev){
+  const g=G,q=g.qs[g.i];
+  const ok=q.c.length===g.sel.size&&q.c.every(i=>g.sel.has(i));
+  g.answered=true;g.lastOk=ok;S.stats.ans++;
+  if(ok){g.right++;g.combo++;S.stats.right++;S.stats.comboBest=Math.max(S.stats.comboBest,g.combo);const m=g.combo>=5?2:g.combo>=3?1.5:1;const x=10*m*g.mult*(q.multi?1.5:1);g.xp+=x;addXP(x,ev);good();if(q.card)S.box[q.card.id]=Math.min(boxOf(q.card.id)+1,4)}
+  else{g.combo=0;if(g.hearts<99)g.hearts--;g.miss.push(q);bad();if(q.card)S.box[q.card.id]=0;save()}
+  renderQ();
+}
+function finishQuiz(){
+  const g=G;const perfect=g.right===g.qs.length;
+  if(perfect){const b=Math.round(30*g.mult);addXP(b);g.xp+=b;confetti()}
+  if(g.daily&&S.daily!==today()){S.daily=today();checkBadges();save()}
+  if(g.onDone)g.onDone(g);
+  const out=g.hearts<=0&&g.i+1<g.qs.length;
+  openPlay(head(1,g.color)+`<div class="gut"><div class="stage res" style="--c:${g.color}"><div class="big">${g.right}/${g.qs.length}</div><h2>${out?'Out of hearts — regroup and run it back':perfect?'Perfect round!':g.right/g.qs.length>=.7?'Solid shift.':'Keep grinding.'}</h2>
+  <div class="row"><div class="stat"><b>+${Math.round(g.xp)}</b><span>XP earned${perfect?' (incl. +30 perfect)':''}</span></div><div class="stat"><b>${S.streak}</b><span>day streak</span></div><div class="stat"><b>${Math.round(g.right/Math.max(1,g.i+1)*100)}%</b><span>accuracy</span></div></div>
+  ${g.miss.length?`<div class="misses"><h3 style="font-size:18px">Review</h3>${g.miss.map(q=>`<div><b>${esc(q.q)}</b>${esc(q.o.filter((_,i)=>q.c.includes(i)).join(' · '))}</div>`).join('')}</div>`:''}
+  <div class="pfoot" style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button class="btn" data-act="quit">Done</button><button class="btn go" data-act="again">Play again</button></div></div></div>`);
+  G={type:'done',again:g.again,color:g.color};
+}
+
+/* flashcards */
+function startFlash(title,color,cards){
+  if(!cards.length){toast('cards','No cards here yet');return}
+  const order=shuffle(cards).sort((a,b)=>boxOf(a.id)-boxOf(b.id)).slice(0,20);
+  G={type:'flash',title,color,cards:order,i:0,shown:false,got:0,xp:0,all:cards};renderF();
+}
+function renderF(){
+  const g=G,c=g.cards[g.i];
+  let h=head(g.i/g.cards.length,g.color,`<div class="combo">${g.got}</div>`);
+  h+=`<div class="gut"><div class="stage" style="--c:${g.color}"><div class="qcard"><div class="qtop"><span>${esc(g.title)} · ${g.i+1}/${g.cards.length}</span><span>${['New','Learning','Known','Known','Mastered'][boxOf(c.id)]}</span></div>
+  <div class="qbody flash" data-act="flip"><div class="qq">${esc(c.q)}</div>${g.shown?`<div class="ans">${esc(c.a)}</div>${c.n?`<div class="note">${esc(c.n)}</div>`:''}<div class="note">${esc(protoName(c))}</div>`:'<div class="tap">TAP TO FLIP · SPACE</div>'}</div></div>
+  <div class="pfoot">${g.shown?'<div class="grade"><button class="btn go again" data-act="again1">Again</button><button class="btn go gotit" data-act="got">Got it</button></div>':'<button class="btn go" data-act="flip">Show answer</button>'}</div></div></div>`;
+  openPlay(h);
+}
+function gradeF(ok,ev){
+  const g=G,c=g.cards[g.i];S.stats.cards++;
+  if(ok){S.box[c.id]=Math.min(boxOf(c.id)+1,4);g.got++;g.xp+=5;addXP(5,ev);good()}else{S.box[c.id]=0;save();beep(300,.08)}
+  g.i++;g.shown=false;
+  if(g.i>=g.cards.length){
+    const m=mastery(g.all);
+    openPlay(head(1,g.color)+`<div class="gut"><div class="stage res" style="--c:${g.color}"><div class="big">${g.got}/${g.cards.length}</div><h2>Deck cleared</h2><div class="row"><div class="stat"><b>+${g.xp}</b><span>XP</span></div><div class="stat"><b>${Math.round(m*100)}%</b><span>mastery</span></div><div class="stat"><b>${starsHTML(m)}</b><span>stars</span></div></div><div class="pfoot" style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button class="btn" data-act="quit">Done</button><button class="btn go" data-act="again">Another 20</button></div></div></div>`);
+    G={type:'done',again:()=>startFlash(g.title,g.color,g.all),color:g.color};return;
+  }
+  renderF();
+}
+
+/* sequence */
+function startSeq(p,color){
+  const br=(p.flow||[]).filter(b=>b.steps.length>=3);
+  if(!br.length){toast('list','No sequence for this protocol');return}
+  const b=pick(br);let steps=b.steps;if(steps.length>6){const s=Math.floor(Math.random()*(steps.length-5));steps=steps.slice(s,s+6)}
+  G={type:'seq',p,color,label:b.label,steps,order:shuffle(steps.map((_,i)=>i)),next:0,miss:0,xp:0};renderS();
+}
+function renderS(){
+  const g=G;
+  let h=head(g.next/g.steps.length,g.color,`<div class="combo">${g.miss?g.miss+' miss':''}</div>`);
+  h+=`<div class="gut"><div class="stage" style="--c:${g.color}"><div class="qcard"><div class="qtop"><span>Sequence · ${esc(g.p.name)}</span><span>${esc(g.label==='Start'?'Opening steps':g.label)}</span></div><div class="qbody"><div class="qq">Tap the treatments in protocol order.</div><div class="qhint">B = BLS · A = AEMT · P = Paramedic</div>
+  <div class="seqlist">${g.order.map(i=>{const s=g.steps[i],done=i<g.next;return `<button class="seqitem ${done?'done':''}" data-s="${i}" ${done?'disabled':''}><span class="n">${done?i+1:''}</span><span class="lv ${s.lvl}">${s.lvl}</span><span>${esc(s.t)}</span></button>`}).join('')}</div></div></div>
+  <div class="pfoot">${g.next>=g.steps.length?'<button class="btn go" data-act="seqdone">Finish</button>':''}</div></div></div>`;
+  openPlay(h);
+}
+
+/* scenarios */
+function startCall(c){
+  G={type:'call',c,i:0,sel:new Set(),answered:false,right:0,xp:0,color:`var(--${c.sec})`};renderC();
+}
+const ecg='<svg viewBox="0 0 300 44" preserveAspectRatio="none"><path d="M0 26h40l6-4 6 4h12l4-20 5 34 4-14h18l6-6 8 6h40l6-4 6 4h12l4-20 5 34 4-14h18l6-6 8 6h48" fill="none" stroke="#69ff9e" stroke-width="2"/></svg>';
+function renderC(){
+  const g=G,c=g.c,st=c.steps[g.i];
+  let h=head(g.i/c.steps.length,g.color,`<div class="combo">+${g.xp}</div>`);
+  const rid=st.rhythm||c.rhythm;const mon=rid&&window.PQX?PQX.rhythmSVG(rid,{dark:1,strip:1,rate:st.rate||c.rate,dur:5}):ecg;
+  const PH=['Dispatch','Scene','Assessment','Treatment','Transport','Destination'];const phs=c.full?`<div class="phases">${PH.map(p=>{const cur=st.ph===p,done=c.steps.slice(0,g.i).some(x=>x.ph===p)&&!cur;return `<span class="${cur?'on':done?'done':''}">${p}</span>`}).join('')}</div>`:'';
+  h+=`<div class="gut"><div class="stage" style="--c:${g.color}">${phs}<div class="monitor"><div class="vit">${esc(st.vitals||c.vitals)}</div>${mon}<p>${esc(c.story)}</p></div>${st.info?`<div class="info"><b>${esc((st.ph||'UPDATE').toUpperCase())}</b>${esc(st.info)}</div>`:''}${st.html12&&window.PQX?`<div class="ecgbox">${PQX.rhythmSVG(st.html12)}</div>`:''}
+  <div class="qcard"><div class="qtop"><span>${esc(c.title)} · decision ${g.i+1}/${c.steps.length}</span><span>${ageLabel(c.age)}</span></div><div class="qbody"><div class="qq">${esc(st.q)}</div>${st.m?'<div class="qhint">Select all that apply</div>':''}
+  <div class="opts">${st.o.map((o,i)=>{let cls='';if(g.answered){const isC=st.c.includes(i),isS=g.sel.has(i);cls=isC&&isS?'right':isS?'wrong':isC?'right miss':''}else if(g.sel.has(i))cls='sel';return `<button class="opt ${cls}" data-o="${i}" ${g.answered?'disabled':''}><span class="k">${st.m?(g.answered&&st.c.includes(i)?'✓':''):'ABCDEF'[i]}</span><span>${esc(o)}</span></button>`}).join('')}</div>
+  ${g.answered?`<div class="fb ${g.lastOk?'good':'badf'}"><b>${g.lastOk?'Good call.':'Not the protocol move.'}</b>${esc(st.x)}<span class="src">${st.web?'StatPearls / FDA label':st.gen?'General EMS practice':'CFD protocols'}${st.p?' · book p. '+st.p:''}</span></div>`:''}</div></div>
+  <div class="pfoot">${g.answered?`<button class="btn go" data-act="cnext">${g.i+1<c.steps.length?'Next decision':'Hand off at the ED'}</button>`:st.m?`<button class="btn go" data-act="ccheck" ${g.sel.size?'':'disabled style="opacity:.5"'}>Commit</button>`:''}</div></div></div>`;
+  openPlay(h);
+}
+function answerC(ev){
+  const g=G,st=g.c.steps[g.i];const ok=st.c.length===g.sel.size&&st.c.every(i=>g.sel.has(i));
+  g.answered=true;g.lastOk=ok;if(ok){g.right++;g.xp+=20;addXP(20,ev);good()}else bad();renderC();
+}
+function finishCall(){
+  const g=G,c=g.c,pct=Math.round(g.right/c.steps.length*100);
+  const prev=S.calls[c.id]||{best:0,runs:0};S.calls[c.id]={best:Math.max(prev.best,pct),runs:prev.runs+1};
+  if(pct===100){addXP(50);g.xp+=50;confetti()}
+  checkBadges();save();
+  openPlay(head(1,g.color)+`<div class="gut"><div class="stage res" style="--c:${g.color}"><div class="big">${pct}%</div><h2>${pct===100?'Textbook call. +50 bonus':pct>=60?'Patient delivered. Review the misses.':'Rough call — run it again.'}</h2><div class="row"><div class="stat"><b>+${g.xp}</b><span>XP</span></div><div class="stat"><b>${g.right}/${c.steps.length}</b><span>decisions</span></div><div class="stat"><b>${S.calls[c.id].best}%</b><span>best</span></div></div><div class="pfoot" style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button class="btn" data-act="quit">Back to calls</button><button class="btn go" data-act="again">Run it again</button></div></div></div>`);
+  G={type:'done',again:()=>startCall(c),color:g.color};
+}
+
+/* rapid fire */
+function rapidQ(){
+  const r=pick(RAPID),w=Math.floor(4+Math.random()*36);
+  const raw=w*r.k,ans=r.max?Math.min(raw,r.max):raw;
+  const fmt=v=>{v=Math.round(v*100)/100;return (v%1?v.toFixed(v<1?2:1).replace(/0$/,''):v)+' '+r.u};
+  const cands=new Set([fmt(ans)]);[raw*10,raw/10,raw,r.max,ans*2,ans/2,(w*r.k*2)].forEach(v=>{if(v&&cands.size<4&&fmt(v)!==fmt(ans))cands.add(fmt(v))});
+  let k=3;while(cands.size<4)cands.add(fmt(ans+k++));
+  const o=shuffle([...cands]);
+  return {q:`${r.name} — ${r.ind}`,w,dose:r.dose,o,c:o.indexOf(fmt(ans)),x:`${r.k} ${r.u}/kg × ${w} kg = ${fmt(raw)}${r.max&&raw>r.max?` → capped at ${fmt(r.max)}`:''}`};
+}
+function startRapid(){G={type:'rapid',t:60,score:0,q:rapidQ(),fb:null,end:Date.now()+60000};renderR();G.timer=setInterval(()=>{if(!G||G.type!=='rapid'){return}const left=Math.max(0,Math.ceil((G.end-Date.now())/1000));if(left!==G.t){G.t=left;const el=$('#rt');if(el)el.textContent=left}if(left<=0)endRapid()},250)}
+function renderR(){
+  const g=G,q=g.q;
+  openPlay(head(1-g.t/60,'var(--calls)',`<div class="combo">${g.score}</div>`)+`<div class="gut"><div class="stage" style="--c:var(--calls)"><div class="timer" id="rt">${g.t}</div><div class="qcard" style="margin-top:12px"><div class="qtop"><span>Rapid Fire · pediatric weight-based</span><span>score ${g.score}</span></div><div class="qbody"><div class="qq">${esc(q.q)}</div><div class="qhint" style="font-size:16px">Patient weighs <span class="wt">${q.w} kg</span> · protocol: ${esc(q.dose)}</div><div class="opts">${q.o.map((o,i)=>`<button class="opt" data-r="${i}"><span class="k">${'ABCD'[i]}</span><span>${esc(o)}</span></button>`).join('')}</div>${g.fb?`<div class="fb ${g.fb.ok?'good':'badf'}"><b>${g.fb.ok?'+1':'Miss'}</b>${esc(g.fb.x)}</div>`:''}</div></div></div></div>`);
+}
+function endRapid(){
+  const g=G;clearInterval(g.timer);S.stats.rapidBest=Math.max(S.stats.rapidBest,g.score);const xp=g.score*8;if(xp)addXP(xp);checkBadges();save();
+  openPlay(head(1,'var(--calls)')+`<div class="gut"><div class="stage res" style="--c:var(--calls)"><div class="big">${g.score}</div><h2>${g.score>=S.stats.rapidBest&&g.score>0?'New personal best!':'Time!'}</h2><div class="row"><div class="stat"><b>+${xp}</b><span>XP</span></div><div class="stat"><b>${S.stats.rapidBest}</b><span>best</span></div></div><div class="pfoot" style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button class="btn" data-act="quit">Done</button><button class="btn go" data-act="again">Go again</button></div></div></div>`);
+  G={type:'done',again:startRapid,color:'var(--calls)'};
+}
+
+/* play clicks */
+$('#play').addEventListener('click',e=>{
+  const t=e.target.closest('[data-act],[data-o],[data-s],[data-r],[data-ai],[data-mj],[data-tf],[data-ri],[data-pl],[data-un],[data-oa],[data-om],[data-cm],[data-dc],[data-ca]');if(!t||!G)return;
+  const act=t.dataset.act;
+  if(act==='quit'){if(G.timer)clearInterval(G.timer);if(G.stop)G.stop();closePlay();return}
+  if(act==='again'){const a=G.again;if(a)a();return}
+  if(G.onClick){G.onClick(e,t);return}
+  if(G.type==='quiz'){
+    if(t.dataset.o!=null&&!G.answered){const i=+t.dataset.o,q=G.qs[G.i];if(q.multi){G.sel.has(i)?G.sel.delete(i):G.sel.add(i);beep(520,.03);renderQ()}else{G.sel=new Set([i]);answer(e)}}
+    else if(act==='check'&&G.sel.size)answer(e);
+    else if(act==='next'){if(G.i+1>=G.qs.length||G.hearts<=0)finishQuiz();else{G.i++;G.sel=new Set();G.answered=false;renderQ()}}
+  }else if(G.type==='flash'){
+    if(act==='flip'&&!G.shown){G.shown=true;renderF()}else if(act==='got')gradeF(true,e);else if(act==='again1')gradeF(false,e);
+  }else if(G.type==='seq'){
+    if(t.dataset.s!=null){const i=+t.dataset.s;if(i===G.next){G.next++;G.xp+=4;addXP(4,e);good();renderS()}else{G.miss++;bad();t.classList.add('shake');setTimeout(()=>t.classList.remove('shake'),400)}}
+    else if(act==='seqdone'){const g=G;if(!g.miss){addXP(20);confetti()}openPlay(head(1,g.color)+`<div class="gut"><div class="stage res" style="--c:${g.color}"><div class="big">${g.miss?g.miss+' miss':'Flawless'}</div><h2>${esc(g.p.name)}</h2><div class="row"><div class="stat"><b>+${g.xp+(g.miss?0:20)}</b><span>XP</span></div></div><div class="pfoot" style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button class="btn" data-act="quit">Done</button><button class="btn go" data-act="again">Another sequence</button></div></div></div>`);G={type:'done',again:()=>startSeq(g.p,g.color),color:g.color}}
+  }else if(G.type==='call'){
+    const st=G.c.steps[G.i];
+    if(t.dataset.o!=null&&!G.answered){const i=+t.dataset.o;if(st.m){G.sel.has(i)?G.sel.delete(i):G.sel.add(i);beep(520,.03);renderC()}else{G.sel=new Set([i]);answerC(e)}}
+    else if(act==='ccheck'&&G.sel.size)answerC(e);
+    else if(act==='cnext'){if(G.i+1>=G.c.steps.length)finishCall();else{G.i++;G.sel=new Set();G.answered=false;renderC()}}
+  }else if(G.type==='rapid'){
+    if(t.dataset.r!=null){const ok=+t.dataset.r===G.q.c;if(ok){G.score++;good()}else{bad();G.end-=3000}G.fb={ok,x:G.q.x};G.q=rapidQ();renderR()}
+  }
+});
+document.addEventListener('keydown',e=>{
+  if(!G||e.target.tagName==='INPUT')return;
+  if(G.onKey){G.onKey(e)}
+  if(e.key==='Escape'&&G.stop){G.stop();closePlay();return}
+  if(G.type==='flash'){if(e.key===' '){e.preventDefault();if(!G.shown){G.shown=true;renderF()}}else if(G.shown&&e.key==='1')gradeF(false);else if(G.shown&&e.key==='2')gradeF(true)}
+  if(G.type==='quiz'&&!G.answered&&!G.qs[G.i].multi){const i='abcd'.indexOf(e.key.toLowerCase());if(i>=0&&i<G.qs[G.i].o.length){G.sel=new Set([i]);answer()}}
+  if(G.type==='quiz'&&G.answered&&e.key==='Enter'){$('[data-act=next]')?.click()}
+  if(e.key==='Escape'&&G.type!=='rapid')closePlay();
+});
+
+/* ---------------- views ---------------- */
+function secTilesHTML(){
+  return SECS.map(s=>{const ps=PROTOS.filter(p=>p.sec===s.id&&ageOK(p));const cards=ps.flatMap(p=>p.cards);const m=mastery(cards);
+    const meta=s.id==='pol'||s.id==='proc'?`${BOOK[s.id].length} in the book · ${cards.length} cards`:`${ps.length} protocols · ${cards.length} cards`;
+    return `<a class="tile" href="#sec/${s.id}" style="--c:var(--${s.id});text-decoration:none;color:inherit"><div class="ic">${svg(s.ic)}</div><span class="pct">${Math.round(m*100)}%</span><h3>${esc(s.name)}</h3><div class="meta">${esc(s.blurb)}</div><div class="meta">${meta}</div><div class="bar"><i style="width:${m*100}%"></i></div></a>`}).join('');
+}
+function ageSwitch(){return `<div class="seg" role="group" aria-label="Patient age">${[['all','All ages'],['A','Adult'],['P','Peds']].map(([k,l])=>`<button data-gage="${k}" aria-pressed="${ageG===k}">${l}</button>`).join('')}</div>`}
+function vHome(){
+  const lv=levelOf(S.xp),base=lvXP(lv-1),need=lvXP(lv)-base,have=S.xp-base,pct=have/need;
+  const todayXP=S.days[today()]||0;
+  const R=56,C=2*Math.PI*R;
+  const week=[-6,-5,-4,-3,-2,-1,0].map(o=>{const k=dayKey(o),d=new Date();d.setDate(d.getDate()+o);return `<div><i class="${S.days[k]?'on':''} ${o===0?'today':''}">${S.days[k]?svg('fire'):''}</i>${'SMTWTFS'[d.getDay()]}</div>`}).join('');
+  const recent=(S.recent||[]).map(id=>PROTOS.find(p=>p.id===id)).filter(Boolean).slice(0,4);
+  const last=recent[0];
+  return `<section class="hero">
+   <div class="panel"><div class="rank"><div class="ring"><svg viewBox="0 0 132 132"><circle cx="66" cy="66" r="${R}" stroke="#0b0f26" stroke-width="14" fill="none"/><circle cx="66" cy="66" r="${R}" stroke="url(#gr)" stroke-width="14" fill="none" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-pct)}"/><defs><linearGradient id="gr"><stop offset="0" stop-color="#7cf3ff"/><stop offset=".5" stop-color="#b980ff"/><stop offset="1" stop-color="#ff6bd6"/></linearGradient></defs></svg><div class="lvl"><div><b>${lv}</b><span>LEVEL</span></div></div></div>
+   <div style="flex:1;min-width:0"><h2>${RANKS[Math.min(lv-1,RANKS.length-1)]}</h2><div class="sub">${(need-have).toLocaleString()} XP to ${RANKS[Math.min(lv,RANKS.length-1)]}</div><div class="bar" style="margin-top:12px"><i style="width:${pct*100}%"></i></div></div></div>
+   <div class="goal"><div class="row"><span>Daily goal</span><b>${Math.min(todayXP,50)} / 50 XP</b></div><div class="bar"><i style="width:${Math.min(100,todayXP*2)}%;background:linear-gradient(90deg,#ffb347,#ff5a6a)"></i></div></div>
+   <div class="week">${week}</div></div>
+   <div class="quick">
+    <button class="qbtn" data-go="daily" style="background:linear-gradient(135deg,#ffd23f,#ff9f1c)"><span><small>${S.daily===today()?'Done today · replay for practice':'10 mixed · 2× XP'}</small><big>Daily Challenge</big></span>${svg('star')}</button>
+    ${last?`<a class="qbtn" href="#p/${last.id}" style="background:linear-gradient(135deg,#3ddc84,#5ce1e6);text-decoration:none"><span><small>Continue · ${ageLabel(last.age)}</small><big>${esc(last.name)}</big></span>${svg('book')}</a>`:`<a class="qbtn" href="#book" style="background:linear-gradient(135deg,#3ddc84,#5ce1e6);text-decoration:none"><span><small>Start with any section</small><big>Open the Protocols</big></span>${svg('book')}</a>`}
+    <button class="qbtn" data-go="weak" style="background:linear-gradient(135deg,#7cf3ff,#4da3ff)"><span><small>Your shakiest cards</small><big>Fix Weak Spots</big></span>${svg('bolt')}</button>
+    <button class="qbtn" data-go="call" style="background:linear-gradient(135deg,#ff6b6b,#ff6bd6)"><span><small>Random branching call</small><big>Run a Call</big></span>${svg('siren')}</button>
+   </div></section>
+   ${recent.length>1?`<h2 class="sec">Jump back in</h2><div class="plist">${recent.slice(1).map(protoRow).join('')}</div>`:''}
+   <h2 class="sec">Protocol sections <small><a href="#book">See all</a></small></h2><div class="tiles">${secTilesHTML()}</div>`;
+}
+let ageG='all';try{ageG=localStorage.getItem('pq.age')||'all'}catch(e){}
+const ageOK=p=>ageG==='all'||!p.age||p.age===ageG;
+function protoRow(p){const pm=mastery(p.cards);return `<a class="prow" href="#p/${p.id}" style="--c:var(--${p.sec});text-decoration:none;color:inherit"><span class="age">${p.sec==="proc"?"PROCEDURE":p.sec==="pol"?"POLICY":ageLabel(p.age)}</span><div><h3>${esc(p.name)}</h3><div class="meta">${starsHTML(pm)}<span>${p.cards.length} cards</span>${p.flow?'<span>order game</span>':''}<span>p. ${p.p[0]}${p.p[1]!==p.p[0]?'–'+p.p[1]:''}</span><div class="bar mbar"><i style="width:${pm*100}%"></i></div></div></div><span class="chev">›</span></a>`}
+function vBook(){
+  return `<div class="band" style="--c:var(--card)"><div><h1>Protocols</h1><p>Same sections as your protocol book. Pick a section, then a protocol.</p></div>${ageSwitch()}</div>
+  <div class="tiles" style="margin-top:16px">${secTilesHTML()}</div>`;
+}
+function vSection(id){
+  const s=SEC[id];if(!s)return vBook();
+  const ps=PROTOS.filter(p=>p.sec===id&&ageOK(p));
+  const allCards=ps.flatMap(p=>p.cards);
+  const m=mastery(allCards);
+  const groups=[['A','Adult'],['','All ages'],['P','Pediatric']].map(([a,l])=>[l,ps.filter(p=>p.age===a)]).filter(g=>g[1].length);
+  const bookLeft=(BOOK[id]||[]).map((b,i)=>[b,i]).filter(([b])=>!PROTOS.some(p=>p.sec===id&&p.p[0]===b[1]));
+  const book=bookLeft.length?`<h2 class="sec">${id==='pol'?'More policies':'More procedures'} <small>Book pages only</small></h2><div class="plist">${bookLeft.map(([b,i])=>`<div class="prow" style="--c:var(--${id})"><span class="age">${id==='pol'?'POLICY':'PROC'} ${i+1}</span><div><h3>${esc(b[0])}</h3><div class="meta">p. ${b[1]}${b[2]?'–'+b[2]:''}</div></div><div class="acts"><button class="btn sm" data-pg="${b[1]}-${b[2]||b[1]}" data-pt="${esc(b[0])}">${svg('page')}Page</button></div></div>`).join('')}</div>`:'';
+  const hasAges=PROTOS.some(p=>p.sec===id&&p.age==='P')&&PROTOS.some(p=>p.sec===id&&p.age==='A');
+  return `<p><a href="#book">← Protocols</a></p><div class="band" style="--c:var(--${id})"><div><h1>${esc(s.name)}</h1><p>${esc(s.blurb)} · ${Math.round(m*100)}% mastered</p></div>
+   <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">${hasAges?ageSwitch():''}
+   ${allCards.length?`<button class="btn go" data-secq="${id}">${svg('quiz')}Section quiz</button><button class="btn" data-secf="${id}">${svg('cards')}Mixed cards</button>`:''}</div></div>
+   ${id==='pol'?`<div class="drills" style="margin-top:14px"><button class="drill" data-mode="chart">Destination Chart<small>Fill in the hospital chart</small></button><button class="drill" data-mode="dest">Destination Dash<small>Patient → hospital</small></button></div>`:''}
+   ${groups.map(([l,list])=>`${groups.length>1?`<h2 class="sec">${l}</h2>`:''}<div class="plist" style="margin-top:${groups.length>1?0:16}px">${list.map(protoRow).join('')}</div>`).join('')}${book}`;
+}
+function vProto(id){
+  const p=PROTOS.find(x=>x.id===id);if(!p)return vBook();
+  S.recent=[p.id,...(S.recent||[]).filter(x=>x!==p.id)].slice(0,6);
+  const m=mastery(p.cards);const col=`var(--${p.sec})`;
+  const calls=CALLS.filter(c=>c.sec===p.sec&&c.steps.some(st=>st.p>=p.p[0]&&st.p<=p.p[1]));
+  const txt=p.cards.map(c=>c.a+' '+c.q).join(' ').toLowerCase()+' '+(p.flow||[]).flatMap(b=>b.steps.map(s=>s.t)).join(' ').toLowerCase();
+  const drugs=DRUGS.filter(d=>{const n=d.name.split(/[ (/]/)[0].toLowerCase();return n.length>3&&txt.includes(n)||txt.includes(d.brand.split(/[ /·]/)[0].toLowerCase())&&d.brand.length>3});
+  const known=p.cards.filter(c=>boxOf(c.id)>=2).length;
+  return `<p><a href="#sec/${p.sec}">← ${esc(SEC[p.sec].name)}</a></p>
+  <div class="band" style="--c:${col}"><div><p style="margin:0 0 6px;font-weight:800;color:var(--ink)">${ageLabel(p.age)} · book p. ${p.p[0]}${p.p[1]!==p.p[0]?'–'+p.p[1]:''}</p><h1>${esc(p.name)}</h1><p>${starsHTML(m)} ${known}/${p.cards.length} cards known · ${Math.round(m*100)}% mastered</p></div></div>
+  <h2 class="sec">Study this protocol</h2>
+  <div class="drills pact">
+   <button class="drill" data-pg="${p.p[0]}-${p.p[1]}" data-pt="${esc(p.name)}">${svg('page')}Read the page<small>The flowchart from your book</small></button>
+   <button class="drill" data-pf="${p.id}">${svg('cards')}Flashcards<small>${p.cards.length} cards, weakest first</small></button>
+   <button class="drill" data-pq="${p.id}">${svg('quiz')}Quiz<small>10 questions, 3 hearts</small></button>
+   ${p.flow?`<button class="drill" data-ps="${p.id}">${svg('list')}Treatment Order<small>${p.flow.length} branch${p.flow.length>1?'es':''} in book order</small></button>`:''}
+   ${p.name.includes('Destination')?`<button class="drill" data-mode="chart">${svg('shield')}Destination Chart<small>Fill in the chart</small></button>`:''}
+  </div>
+  ${calls.length?`<h2 class="sec">Calls that use it</h2><div class="calls">${calls.map(callCard).join('')}</div>`:''}
+  ${drugs.length?`<h2 class="sec">Drugs in this protocol</h2><div class="drugs">${drugs.map(d=>`<a class="drug" href="#drug/${d.id}" style="text-decoration:none;color:inherit"><b>${esc(d.name)}</b><small>${esc(d.cat)}</small></a>`).join('')}</div>`:''}`;
+}
+let pharmCat='All';
+function vPharm(){
+  const cats=['All',...new Set(DRUGS.map(d=>d.cat))];
+  const ds=DRUGS.filter(d=>pharmCat==='All'||d.cat===pharmCat);
+  return `<div class="band" style="--c:var(--pharm)"><div><h1>Pharm Lab</h1><p>Indications &amp; doses from your Drug Dose Anki Cards doc; mechanism from your formulary doc; class, onset, side effects, extra contraindications, warnings and interactions from StatPearls and FDA DailyMed labels.</p></div></div>
+  <h2 class="sec">Drill by section <small>All drugs${pharmCat!=='All'?' in '+esc(pharmCat):''}</small></h2>
+  <div class="drills">${Object.entries(DRUGQ).map(([k,v])=>`<button class="drill" data-dq="${k}">${esc(v.name)}<small>${esc(v.sub)}</small></button>`).join('')}<button class="drill" data-dq="mix">Mixed<small>Everything, shuffled</small></button></div>
+  <div class="chipsrow">${cats.map(c=>`<button class="fchip" data-cat="${esc(c)}" aria-pressed="${pharmCat===c}">${esc(c)}</button>`).join('')}</div>
+  <div class="drugs">${ds.map(d=>{const m=mastery([{id:'drug:'+d.id}]);return `<a class="drug" href="#drug/${d.id}" style="text-decoration:none;color:inherit"><b>${esc(d.name)}</b><small>${esc(d.brand)} · ${esc(d.cat)}</small><small>${d.doses.length} dose entries</small><div class="bar"><i style="width:${m*100}%"></i></div></a>`}).join('')}</div>`;
+}
+function vDrug(id){
+  const d=DRUGS.find(x=>x.id===id);if(!d)return vPharm();
+  const tbl=age=>{const rs=d.doses.filter(r=>r.age===age);if(!rs.length)return '';return `<div class="psec"><h3>${age==='A'?'Adult':'Pediatric'} indications &amp; doses <span class="badge">CFD · your dose doc</span></h3><div class="scroll"><table class="doses stack"><thead><tr><th>Indication</th><th>Dose</th><th>Repeat</th><th>Max</th><th>Notes</th></tr></thead><tbody>${rs.map(r=>`<tr><td data-l="For">${esc((r.form!==d.name&&r.form!=='Oxygen'?r.form+' — ':'')+r.ind)}</td><td class="d" data-l="Dose">${esc(r.dose)}</td><td data-l="Repeat">${esc(r.rep||'—')}</td><td data-l="Max">${esc(r.max||'—')}</td><td class="n" data-l="Notes">${esc(r.notes).replace(/‼️/g,'<span class="flag">⚠</span>')}</td></tr>`).join('')}</tbody></table></div></div>`};
+  const list=(a)=>a.length?'<ul>'+a.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>':'<p class="note">Not stated by source.</p>';
+  return `<p><a href="#pharm">← Pharm Lab</a></p><div class="dhero"><div class="band" style="--c:var(--pharm)"><div><h1>${esc(d.name)}</h1><p>${esc(d.brand)} · ${esc(d.cat)}</p></div></div>
+  <div class="panel"><h3 style="font-size:18px;margin-bottom:10px">Drill ${esc(d.name)}</h3><div style="display:grid;gap:8px"><button class="btn go" style="--c:var(--pharm)" data-dd="${d.id}">${svg('quiz')}Full drug quiz</button><button class="btn" data-dc="${d.id}">${svg('cards')}Flashcards</button></div></div></div>
+  <div class="prof">
+   <div class="psec"><h3>Class <span class="badge">StatPearls / FDA</span></h3><p>${esc(d.cls)}</p></div>
+   <div class="psec"><h3>Mechanism of action <span class="badge">Your formulary doc</span></h3><p>${esc(d.moa)}</p></div>
+   ${tbl('A')}${tbl('P')}
+   <div class="psec"><h3>Contraindications <span class="badge">CFD formulary</span></h3>${list(d.contra_cfd)}<h3 style="margin-top:12px">Also listed by reference <span class="badge">StatPearls / FDA</span></h3>${list(d.contra_ref)}</div>
+   <div class="psec"><h3>Side effects <span class="badge">StatPearls / FDA</span></h3>${list(d.adverse)}</div>
+   <div class="psec"><h3>Onset / duration <span class="badge">StatPearls / FDA</span></h3><p>${esc(d.onset||'Not stated by source.')}</p></div>
+   <div class="psec"><h3>Warnings <span class="badge">StatPearls / FDA</span></h3>${list(d.warn)}</div>
+   <div class="psec"><h3>Interactions <span class="badge">StatPearls / FDA</span></h3>${list(d.interact)}</div>
+   ${d.pearls.length?`<div class="psec"><h3>Pearls <span class="badge">CFD formulary</span></h3>${list(d.pearls)}</div>`:''}
+   <div class="psec"><h3>Sources</h3><ul>${d.src.map(u=>`<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.includes('dailymed')?'FDA label (DailyMed)':'StatPearls (NCBI Bookshelf)')}</a></li>`).join('')}</ul></div>
+  </div>`;
+}
+function callCard(c){const r=S.calls[c.id];return `<button class="call" data-call="${c.id}" style="--c:var(--${c.sec})"><div class="top2"><span class="disp">${esc(SEC[c.sec].name.toUpperCase())} · ${ageLabel(c.age)}${c.full?' · FULL CALL':''}</span>${r?`<span style="background:#0b0f26;color:var(--gold);font-weight:800;font-size:12px;padding:3px 8px;border-radius:99px">best ${r.best}%</span>`:''}</div><h3>${esc(c.title)}</h3><div class="vit">${esc(c.vitals)}</div><p>${esc(c.story)}</p><p>${c.steps.length} decisions</p></button>`}
+let callAge='all';
+function vCalls(){
+  const ok=c=>callAge==='all'||c.age===callAge;
+  return `<div class="band" style="--c:var(--calls)"><div><h1>Calls</h1><p>Branching patient calls built from your protocols. Each decision is +20 XP, a clean call is +50.</p></div><div style="display:flex;gap:10px;flex-wrap:wrap"><div class="seg" role="group">${[['all','All'],['A','Adult'],['P','Peds']].map(([k,l])=>`<button data-cage="${k}" aria-pressed="${callAge===k}">${l}</button>`).join('')}</div><button class="btn go" data-go="call">${svg('siren')}Random call</button></div></div>
+  ${[['Full calls','Dispatch → scene → treatment → transport → destination',CALLS.filter(c=>c.full&&ok(c))],['Quick calls','Treatment decisions',CALLS.filter(c=>!c.full&&ok(c))]].filter(x=>x[2].length).map(([h,sub,list])=>`<h2 class="sec">${h} <small>${sub}</small></h2><div class="calls">${list.map(callCard).join('')}</div>`).join('')}`;
+}
+function vRapid(){
+  return `<div class="band" style="--c:var(--calls)"><div><h1>Rapid Fire</h1><p>60 seconds. Random kid, random weight, real CFD pediatric mg/kg doses with their caps. Wrong answers cost 3 seconds.</p></div><button class="btn go" data-go="rapid">${svg('clock')}Start</button></div>
+  <div class="calls" style="margin-top:16px"><div class="stat"><b>${S.stats.rapidBest}</b><span>personal best</span></div><div class="stat"><b>${RAPID.length}</b><span>weight-based doses in the pool</span></div></div>`;
+}
+function vMe(){
+  const known=Object.values(S.box).filter(b=>b>=2).length;const acc=S.stats.ans?Math.round(S.stats.right/S.stats.ans*100):0;
+  return `<div class="band" style="--c:var(--gold)"><div><h1>${RANKS[Math.min(levelOf(S.xp)-1,RANKS.length-1)]}</h1><p>Level ${levelOf(S.xp)} · ${S.xp.toLocaleString()} XP · ${syncState==='synced'?'Progress synced to your account':'Progress saved on this device'}</p></div><button class="btn" data-go="mute">${muted?'Sound off':'Sound on'}</button></div>
+  <div class="calls" style="margin-top:16px">${[['Day streak',S.streak],['Best streak',S.best],['Cards known',known],['Answers',S.stats.ans],['Accuracy',acc+'%'],['Best combo',S.stats.comboBest],['Calls run',Object.keys(S.calls).length+'/'+CALLS.length],['Rapid best',S.stats.rapidBest]].map(([l,v])=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
+  <h2 class="sec">Progress by section</h2><div class="plist">${SECS.map(s=>{const c=PROTOS.filter(p=>p.sec===s.id).flatMap(p=>p.cards);const m=mastery(c);return `<a class="prow" href="#sec/${s.id}" style="--c:var(--${s.id});text-decoration:none;color:inherit"><span class="age">${Math.round(m*100)}%</span><div><h3>${esc(s.name)}</h3><div class="meta">${c.filter(x=>boxOf(x.id)>=2).length}/${c.length} cards known<div class="bar mbar"><i style="width:${m*100}%"></i></div></div></div><span class="chev">›</span></a>`}).join('')}</div>
+  <h2 class="sec">Badges <small>${Object.keys(S.badges).length}/${BADGES.length}</small></h2><div class="badges">${BADGES.map(([id,n,d,,ic])=>`<div class="bdg ${S.badges[id]?'on':''}"><div class="ic">${svg(ic)}</div><div><b>${esc(n)}</b><small>${esc(d)}</small></div></div>`).join('')}</div>
+  <h2 class="sec">Reset</h2><p class="note">Clears XP, streak and card progress everywhere it's synced.</p><button class="btn" data-go="reset" id="resetBtn">Reset all progress</button>`;
+}
+
+/* ---------------- routing ---------------- */
+function route(){
+  const h=location.hash.slice(1)||'home';const [r,arg]=h.split('/');
+  let html;
+  if(!PROTOS.length){return}
+  const alias={arcade:'practice',rhythms:'practice',rapid:'practice'};const rr=alias[r]||r;
+  if(window.PQX&&PQX.views[rr])html=PQX.views[rr](arg);else if(rr==='book')html=vBook();else if(rr==='sec')html=vSection(arg);else if(rr==='p')html=vProto(arg);else if(rr==='pharm')html=vPharm();else if(rr==='drug')html=vDrug(arg);else if(rr==='calls')html=vCalls();else if(rr==='me')html=vMe();else html=vHome();
+  $('#view').innerHTML=html;
+  const tab={drug:'pharm',sec:'book',p:'book'}[rr]||rr;
+  document.querySelectorAll('nav.tabs a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.r===tab));
+}
+addEventListener('hashchange',()=>{route();scrollTo(0,0)});
+
+/* quiz factories */
+const sampleCards=(cards,n)=>shuffle(cards).sort((a,b)=>boxOf(a.id)-boxOf(b.id)+(Math.random()-.5)*1.5).slice(0,n);
+const qForCard=c=>{const p=protoOf.get(c.id);return cardQ(c,p.cards.concat(PROTOS.filter(x=>x.sec===p.sec).flatMap(x=>x.cards)),`var(--${p.sec})`)};
+const qFromCards=(cards,pool,color,n=10)=>()=>sampleCards(cards,n).map(c=>cardQ(c,pool,color));
+function drugQs(ds,kinds,n=10){return ()=>{const out=[];let guard=0;while(out.length<n&&guard++<200){const d=pick(ds),k=pick(kinds);const q=drugQ(d,k);if(q&&!out.some(o=>o.q===q.q&&o.sub===q.sub))out.push(q)}return out}}
+const markDrug=g=>{for(const q of g.qs.slice(0,g.i+1)){if(!q.drug)continue;const id='drug:'+q.drug;S.box[id]=g.miss.includes(q)?0:Math.min(boxOf(id)+1,4)}save()};
+
+$('#view').addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;const ds=t.dataset;
+  if(ds.gage){ageG=ds.gage;try{localStorage.setItem('pq.age',ageG)}catch(e){}route();return}
+  if(ds.cage){callAge=ds.cage;route();return}
+  if(ds.pf||ds.pq||ds.ps){const p=PROTOS.find(x=>x.id===(ds.pf||ds.pq||ds.ps));const col=`var(--${p.sec})`;const title=(p.age==='P'?'Peds ':'')+p.name;
+    if(ds.pf)startFlash(title,col,p.cards);
+    else if(ds.ps){if(window.PQX&&PQX.orderFor)PQX.orderFor(p);else startSeq(p,col)}
+    else{const pool=PROTOS.filter(x=>x.sec===p.sec).flatMap(x=>x.cards);const f=qFromCards(p.cards,[...p.cards,...pool],col);startQuiz(title,col,f)}
+    return}
+  if(ds.pg){const [a,b]=ds.pg.split('-').map(Number);showPages(ds.pt,a,b);return}
+  if(ds.secq||ds.secf){const id=ds.secq||ds.secf;const cards=PROTOS.filter(x=>x.sec===id).flatMap(x=>x.cards);const col=`var(--${id})`;const name=SEC[id].name;
+    if(ds.secf)startFlash(name+' mix',col,cards);else{const f=qFromCards(cards,cards,col);startQuiz(name+' quiz',col,f)}return}
+  if(ds.dq){const ds2=DRUGS.filter(d=>pharmCat==='All'||d.cat===pharmCat);const kinds=ds.dq==='mix'?Object.keys(DRUGQ):[ds.dq];const title=ds.dq==='mix'?'Pharm mix':DRUGQ[ds.dq].name;const f=drugQs(ds2,kinds);startQuiz(title,'var(--pharm)',f,{onDone:markDrug});return}
+  if(ds.dd){const d=DRUGS.find(x=>x.id===ds.dd);const f=()=>Object.keys(DRUGQ).flatMap(k=>[drugQ(d,k),k==='dose'||k==='ind'?drugQ(d,k):null]);startQuiz(d.name,'var(--pharm)',f,{onDone:markDrug});return}
+  if(ds.dc){const d=DRUGS.find(x=>x.id===ds.dc);startFlash(d.name,'var(--pharm)',drugCards(d));return}
+  if(ds.cat){pharmCat=ds.cat;route();return}
+  if(ds.call){startCall(CALLS.find(c=>c.id===ds.call));return}
+  if(ds.go)quick(ds.go,t);
+});
+function quick(k,t){
+  if(k==='daily'){const all=PROTOS.flatMap(p=>p.cards);const f=()=>shuffle([...shuffle(all).slice(0,6).map(qForCard),...drugQs(DRUGS,Object.keys(DRUGQ),4)()]);startQuiz('Daily Challenge','var(--gold)',f,{mult:S.daily===today()?1:2,daily:1,noReplay:1});return}
+  if(k==='call'){startCall(pick(CALLS));return}
+  if(k==='weak'){const all=PROTOS.flatMap(p=>p.cards);const weak=all.filter(c=>S.box[c.id]!==undefined&&boxOf(c.id)<2);const src=weak.length>=5?weak:all;const f=()=>sampleCards(src,10).map(qForCard);startQuiz(weak.length>=5?'Weak spots':'Warm-up mix','var(--card)',f);if(weak.length<5)toast('bolt','No weak spots yet — here’s a warm-up mix');return}
+  if(k==='pharm'){location.hash='pharm';return}
+  if(k==='rapid'){startRapid();return}
+  if(k==='mute'){muted=!muted;try{localStorage.setItem('pq.mute',muted?'1':'0')}catch(e){}route();return}
+  if(k==='reset'){if(t.dataset.sure){S=blank();save();hud();route();toast('x','Progress reset')}else{t.dataset.sure=1;t.textContent='Tap again to confirm reset'}return}
+}
+function drugCards(d){
+  const c=[];const mk=(q,a,n)=>c.push({id:'dc:'+d.id+':'+q.length+':'+q.slice(-12),q,a,n});
+  mk(`${d.name}: drug class?`,d.cls);mk(`${d.name}: mechanism of action?`,d.moa);
+  d.doses.forEach(r=>mk(`${r.age==='P'?'Pediatric':'Adult'} ${r.form} — ${r.ind}: dose?`,r.dose,[r.rep&&'Repeat: '+r.rep,r.max&&'Max: '+r.max,r.notes].filter(Boolean).join(' · ')));
+  if(d.contra_cfd.length)mk(`${d.name}: CFD contraindications?`,d.contra_cfd.join(' · '));
+  if(d.adverse.length)mk(`${d.name}: side effects?`,d.adverse.join(' · '));
+  if(d.onset)mk(`${d.name}: onset / duration?`,d.onset);
+  return c;
+}
+function showPages(title,a,b){
+  const m=$('#modal');$('#mTitle').textContent=title+' · p. '+a+(b!==a?'–'+b:'');
+  let h='';for(let p=a;p<=b;p++)h+=`<img loading="lazy" src="pages/p-${String(p).padStart(3,'0')}.jpg" alt="${esc(title)} page ${p}">`;
+  $('#mBody').innerHTML=h;m.hidden=false;
+}
+$('#mClose').onclick=()=>{$('#modal').hidden=true;$('#mBody').innerHTML=''};
+
+function finishCustom(name,score,nb,xp,again,color){if(nb)confetti();openPlay(head(1,color)+`<div class="gut"><div class="stage res" style="--c:${color}"><div class="big">${esc(score)}</div><h2>${nb?'New personal best!':esc(name)}</h2><div class="row"><div class="stat"><b>+${xp}</b><span>XP</span></div><div class="stat"><b>${S.streak}</b><span>day streak</span></div></div><div class="pfoot" style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button class="btn" data-act="quit">Done</button><button class="btn go" data-act="again">Play again</button></div></div></div>`);G={type:'done',again,color}}
+window.PQ={buildDis,mutate,esc,shuffle,pick,svg,IC,S:()=>S,save,addXP,good,bad,beep,toast,confetti,openPlay,closePlay,head,startQuiz,PROTOS:()=>PROTOS,DRUGS:()=>DRUGS,drugCards,SECS,SEC,route,setG:x=>{G=x},getG:()=>G,finishCustom};
+/* ---------------- load ---------------- */
+Promise.all(['protocols.json','pharm.json','scenarios.json'].map(f=>fetch('app/'+f).then(r=>r.json()))).then(([p,ph,sc])=>{
+  PROTOS=p;DRUGS=ph.drugs;CALLS=sc;
+  for(const pr of PROTOS)for(const c of pr.cards)protoOf.set(c.id,pr);
+  for(const d of DRUGS)for(const r of d.doses){if(r.age!=='P')continue;if((r.dose.match(/\/kg/g)||[]).length>1||/verify/i.test(r.notes))continue;const m=r.dose.match(/^(?:D10\s+)?([\d.]+)\s*(mg|mcg|mEq|mL)\/kg(?![\/\w])/);if(!m)continue;const mx=r.dose.match(/max\s*([\d.]+)\s*(mg|mcg|mEq|mL)(?:\/dose)?\)/);RAPID.push({name:r.form==='Dextrose'?'D10':r.form,ind:r.ind,dose:r.dose,k:+m[1],u:m[2],max:mx&&mx[2]===m[2]?+mx[1]:null})}
+  hud();route();
+}).catch(()=>{$('#view').innerHTML='<p class="empty">Couldn’t load the protocol data. Reload to try again.</p>'});
+}
+</script>
+<script src="app/games.js"></script>
