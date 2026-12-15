@@ -310,7 +310,7 @@ svg.ecg{width:100%;height:150px;display:block;border-radius:10px}
         <div class="chip lv" id="cLv" title="Level"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z"/></svg><span>1</span></div>
       </div>
     </div>
-    <nav class="tabs" aria-label="Sections"><a href="#home" data-r="home">Home</a><a href="#book" data-r="book">Protocols</a><a href="#pharm" data-r="pharm">Pharm</a><a href="#practice" data-r="practice">Practice</a><a href="#calls" data-r="calls">Calls</a><a href="Streets/index.html">Streets</a><a href="#me" data-r="me">Profile</a></nav>
+    <nav class="tabs" aria-label="Sections"><a href="#home" data-r="home">Protocols</a><a href="Streets/index.html">Streets</a><a href="#me" data-r="me">Profile</a></nav>
   </div>
 </header>
 
@@ -360,7 +360,7 @@ const svg=(n,cls='')=>`<svg viewBox="0 0 24 24" class="${cls}">${IC[n]}</svg>`;
 
 /* ---------------- data ---------------- */
 const SECS=[
- {id:'card',name:'Cardiac',ic:'heart',blurb:'Arrest, post-ROSC, brady, chest pain, LVAD, NCT, WCT, electrical therapy'},
+ {id:'card',name:'Cardiac',ic:'heart',blurb:'Arrest, post-ROSC, brady, chest pain, LVAD, NCT, WCT, rhythm practice'},
  {id:'med',name:'Medical',ic:'med',blurb:'Airway, AMS, allergic, diabetic, sepsis, OD, pain, seizure, stroke and more'},
  {id:'resp',name:'Respiratory',ic:'lung',blurb:'Asthma / COPD, CHF, reactive airway disease'},
  {id:'ob',name:'OB & Newborn',ic:'baby',blurb:'Childbirth, OB emergencies, newly born resuscitation'},
@@ -725,6 +725,7 @@ $('#play').addEventListener('click',e=>{
   const act=t.dataset.act;
   if(act==='quit'){if(G.timer)clearInterval(G.timer);if(G.stop)G.stop();closePlay();return}
   if(act==='again'){const a=G.again;if(a)a();return}
+  if(studyPlayClick(e,t))return;
   if(G.onClick){G.onClick(e,t);return}
   if(G.type==='quiz'){
     if(t.dataset.o!=null&&!G.answered){const i=+t.dataset.o,q=G.qs[G.i];if(q.multi){G.sel.has(i)?G.sel.delete(i):G.sel.add(i);beep(520,.03);renderQ()}else{G.sel=new Set([i]);answer(e)}}
@@ -747,6 +748,7 @@ $('#play').addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{
   if(!G||e.target.tagName==='INPUT')return;
   if(G.onKey){G.onKey(e)}
+  if(G.learn)learnKey(e);
   if(e.key==='Escape'&&G.stop){G.stop();closePlay();return}
   if(G.type==='flash'){if(e.key===' '){e.preventDefault();if(!G.shown){G.shown=true;renderF()}}else if(G.shown&&e.key==='1')gradeF(false);else if(G.shown&&e.key==='2')gradeF(true)}
   if(G.type==='quiz'&&!G.answered&&!G.qs[G.i].multi){const i='abcd'.indexOf(e.key.toLowerCase());if(i>=0&&i<G.qs[G.i].o.length){G.sel=new Set([i]);answer()}}
@@ -754,11 +756,368 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&G.type!=='rapid')closePlay();
 });
 
+/* ================= STUDY SETS: Learn (Knowt-style), Test, set pages ================= */
+Object.assign(IC,{
+ brain:'<path d="M9 3a3 3 0 00-3 3 3 3 0 00-2 5 3 3 0 001 5 3 3 0 004 3 2 2 0 002-2V5a2 2 0 00-2-2zm6 0a3 3 0 013 3 3 3 0 012 5 3 3 0 01-1 5 3 3 0 01-4 3 2 2 0 01-2-2V5a2 2 0 012-2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+ test:'<path d="M6 2h9l5 5v13a2 2 0 01-2 2H6a2 2 0 01-2-2V4a2 2 0 012-2z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 12l2 2 4-4M8 18h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+ match:'<rect x="3" y="4" width="11" height="7" rx="2" fill="currentColor"/><rect x="10" y="13" width="11" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>',
+ rocket:'<path d="M14 4c3-1 6-1 6-1s0 3-1 6l-6 6-4-4zM9 11l-4 1-2 3 4 1M13 15l-1 4-3 2-1-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="15.5" cy="8.5" r="1.5" fill="currentColor"/>',
+ tf:'<path d="M4 12l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M15 15l5 5m0-5l-5 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
+ gear:'<circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10l2 2M5 19l2-2m10-10l2-2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'
+});
+(function(){const st=document.createElement('style');st.textContent=`
+.shero{display:grid;gap:12px;margin-top:6px}
+.shero h1{font-size:clamp(30px,5vw,46px);overflow-wrap:anywhere}
+.smeta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--mute);font-weight:700;font-size:15px}
+.smeta .dot{width:6px;height:6px;border-radius:50%;background:var(--line)}
+.mpill{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;font-weight:800;font-size:17px;background:color-mix(in srgb,var(--pharm) 22%,var(--panel));color:var(--pharm);width:max-content}
+.mbars{display:flex;height:10px;border-radius:99px;overflow:hidden;background:#0b0f26;gap:2px}
+.mbars i{display:block;height:100%}
+.modes{display:grid;gap:10px;margin-top:14px}
+@media(min-width:760px){.modes{grid-template-columns:1fr 1fr}}
+.mode{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:14px;align-items:center;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 16px;min-height:72px;color:inherit;text-decoration:none;transition:border-color .12s,transform .1s}
+.mode:hover{border-color:var(--c)}.mode:active{transform:scale(.99)}
+.mode .mi{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 22%,#0b0f26);color:var(--c)}
+.mode .mi svg{width:26px;height:26px}
+.mode b{font-size:19px;display:block}.mode small{display:block;color:var(--mute);font-size:13.5px;font-weight:600;margin-top:2px}
+.mode .mr{font-size:13px;font-weight:800;color:var(--mute);background:#0b0f26;border-radius:999px;padding:5px 10px;white-space:nowrap}
+.mode[disabled]{opacity:.45}
+.buckets{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}.buckets::-webkit-scrollbar{display:none}
+.bk{flex:none;display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-weight:800;font-size:14px;color:var(--mute)}
+.bk[aria-pressed=true]{background:var(--ink);color:#0f1330;border-color:var(--ink)}
+.bk i{width:12px;height:12px;border-radius:50%;border:3px solid var(--bc)}
+.terms{display:grid;gap:8px;margin-top:6px}
+.term{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--bc);border-radius:14px;padding:13px 15px}
+.term b{display:block;font-size:15.5px;line-height:1.35}.term span{display:block;margin-top:6px;color:var(--c);font-weight:700;line-height:1.4}
+.term small{display:block;margin-top:4px;color:var(--mute);font-size:13px}
+.lchips{display:flex;gap:6px;flex-wrap:wrap}
+.lchip{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:800;padding:4px 9px;border-radius:999px;background:#0b0f26;color:var(--mute)}
+.lchip i{width:9px;height:9px;border-radius:50%;background:var(--bc)}
+.lkind{display:inline-block;font-size:12px;font-weight:900;letter-spacing:.06em;color:var(--c);margin-bottom:8px}
+.winput{width:100%;margin-top:16px;background:var(--bg2);border:2px solid var(--line);border-radius:16px;padding:14px 16px;color:var(--ink);font:inherit;font-size:18px;font-weight:600}
+.winput:focus{outline:none;border-color:var(--c)}
+.wcmp{display:grid;gap:8px;margin-top:14px}
+.wcmp div{border-radius:14px;padding:12px 14px;background:var(--bg2);border:2px solid var(--line)}
+.wcmp div.ok{border-color:var(--ok)}.wcmp div.no{border-color:var(--bad)}
+.wcmp small{display:block;font-size:12px;font-weight:800;color:var(--mute);letter-spacing:.05em;margin-bottom:4px}
+.linkbtn{background:none;border:0;color:var(--xp);font-weight:800;font-size:15px;padding:8px 0;text-decoration:underline;text-underline-offset:3px}
+.rbars{display:grid;gap:10px;margin:18px auto;max-width:460px;text-align:left}
+.rbars div{display:grid;grid-template-columns:120px 1fr 36px;gap:10px;align-items:center;font-weight:800;font-size:14px}
+.rbars .tr{height:12px;background:#0b0f26;border-radius:99px;overflow:hidden}.rbars .tr i{display:block;height:100%;background:var(--bc);border-radius:99px}
+.setup{display:grid;gap:16px;margin-top:10px}
+.setup h3{font-size:15px;color:var(--mute);margin-bottom:8px;letter-spacing:.03em}
+.togs{display:flex;flex-wrap:wrap;gap:8px}
+.tog{padding:10px 16px;border-radius:999px;background:var(--bg2);border:2px solid var(--line);font-weight:800;font-size:15px;color:var(--mute)}
+.tog[aria-pressed=true]{border-color:var(--c);color:var(--ink);background:color-mix(in srgb,var(--c) 16%,var(--bg2))}
+.tq{background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:12px}
+.tq .tn{font-size:12px;font-weight:900;color:var(--mute);letter-spacing:.05em}
+.tq .qq{font-size:19px;margin-top:6px}
+.tq .opts{margin-top:12px}
+.tq.ok{border-color:var(--ok)}.tq.no{border-color:var(--bad)}
+.tq .prop{margin-top:10px;padding:12px 14px;border-radius:12px;background:var(--panel);font-weight:700;color:var(--c)}
+.tq .tfrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.tq .key{margin-top:10px;font-size:14.5px;line-height:1.45}
+.tq .key b{color:var(--ok)}
+`;document.head.appendChild(st)})();
+
+const BUCKETS=[['new','New cards','#a6addb'],['learn','Still learning','#ff5a6a'],['almost','Almost done','#7cf3ff'],['done','Mastered','#3ddc84']];
+const lStage=id=>(S.learn&&S.learn[id])||0;
+const bucketOf=id=>{const s=lStage(id);return s>=3?'done':s===2?'almost':s===1?'learn':'new'};
+const BC=Object.fromEntries(BUCKETS.map(b=>[b[0],b[2]]));
+function setLearn(id,v){S.learn=S.learn||{};S.learn[id]=v}
+function learnPct(cards){return cards.length?Math.round(cards.reduce((a,c)=>a+[0,.15,.6,1][Math.min(lStage(c.id),3)],0)/cards.length*100):0}
+function bucketCounts(cards){const o={new:0,learn:0,almost:0,done:0};cards.forEach(c=>o[bucketOf(c.id)]++);return o}
+const lOpt=()=>Object.assign({written:true,size:7},S.learnOpt||{});
+
+/* ----- study sets: protocol, section, drug, whole formulary ----- */
+function studySet(key){
+  const [k,id]=key.split(':');
+  if(k==='p'){const p=PROTOS.find(x=>x.id===id);if(!p)return null;return {key,title:(p.age==='P'?'Peds ':'')+p.name,color:`var(--${p.sec})`,cards:p.cards,pool:PROTOS.filter(x=>x.sec===p.sec).flatMap(x=>x.cards),p}}
+  if(k==='s'){const s=SEC[id];const cs=PROTOS.filter(x=>x.sec===id&&ageOK(x)).flatMap(x=>x.cards);return {key,title:s.name,color:`var(--${id})`,cards:cs,pool:cs}}
+  if(k==='d'){const d=DRUGS.find(x=>x.id===id);if(!d)return null;const cs=drugCards(d);return {key,title:d.name,color:'var(--pharm)',cards:cs,pool:DRUGS.flatMap(drugCards)}}
+  if(k==='f'){const cs=DRUGS.flatMap(drugCards);return {key,title:'Drug Formulary',color:'var(--pharm)',cards:cs,pool:cs}}
+  return null;
+}
+const shortCards=cs=>cs.filter(c=>c.a&&c.a.length<=70&&c.q.length<=140);
+
+/* ----- written answer grading ----- */
+const WSTOP=new Set('the a an of to in on for and or with by at as is are be if per from than then that this any all each its into via'.split(' '));
+const normW=s=>s.toLowerCase().replace(/[≥]/g,' >= ').replace(/[≤]/g,' <= ').replace(/μ/g,'mc').replace(/&/g,' and ').replace(/[^a-z0-9.%/<>=+ ]+/g,' ').replace(/\s+/g,' ').trim();
+const nums=s=>(s.match(/\d+(?:\.\d+)?/g)||[]);
+function lev(a,b){if(a===b)return 0;const m=a.length,n=b.length;if(!m||!n)return m||n;let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+function gradeW(input,ans){
+  const a=normW(ans),u=normW(input);if(!u)return false;
+  if(u===a||u.includes(a))return true;
+  if(a.length<=24&&lev(u,a)<=Math.max(1,Math.floor(a.length*.15)))return true;
+  const an=nums(a),un=nums(u);if(an.length&&!an.every(n=>un.includes(n)))return false;
+  const aw=[...new Set(a.split(' ').filter(w=>w.length>=3&&!WSTOP.has(w)&&!/^\d/.test(w)))];
+  if(!aw.length)return an.length>0;
+  const uw=u.split(' ');
+  const hit=aw.filter(w=>uw.some(x=>x===w||(w.length>=5&&x.length>=4&&(lev(x,w)<=1||w.startsWith(x)||x.startsWith(w))))).length;
+  const need=aw.length<=2?aw.length:Math.ceil(aw.length*.6);
+  return hit>=need;
+}
+
+/* ----- single-answer MC for Learn / Test ----- */
+function singleMC(card,pool){
+  const num=/\d/.test(card.a);const home=protoOf.get(card.id);
+  const cand=shuffle(pool.filter(o=>o.id!==card.id&&o.a&&o.a.toLowerCase()!==card.a.toLowerCase()));
+  cand.sort((x,y)=>(protoOf.get(x.id)===home?0:1)-(protoOf.get(y.id)===home?0:1)||(/\d/.test(y.a)===num)-(/\d/.test(x.a)===num)||Math.abs(x.a.length-card.a.length)-Math.abs(y.a.length-card.a.length));
+  const dis=buildDis(card.a,cand.slice(0,30));
+  const opts=shuffle([card.a,...dis.slice(0,3)]);
+  return {o:opts,c:opts.indexOf(card.a)};
+}
+function tfQ(card,pool){const truth=Math.random()<.5;let shown=card.a;if(!truth){const d=buildDis(card.a,shuffle(pool.filter(o=>o.id!==card.id&&o.a!==card.a)).slice(0,30),1)[0];if(d)shown=d}return {shown,truth:shown===card.a}}
+
+/* ================= LEARN ================= */
+function startLearn(key,opts={}){
+  const set=studySet(key);if(!set||!set.cards.length){toast('cards','No cards in this set yet');return}
+  G={type:'x',learn:1,set,round:1,stop:()=>{}};newLearnRound(opts.review);
+}
+function newLearnRound(review){
+  const g=G,o=lOpt();const cs=g.set.cards;
+  let pick_;
+  const open=cs.filter(c=>lStage(c.id)<3);
+  if(!open.length&&!review){return learnAllDone()}
+  if(review){pick_=shuffle(cs).slice(0,o.size)}
+  else{
+    const pr=c=>{const s=lStage(c.id);return s===1?0:s===2?1:2};
+    pick_=shuffle(open).sort((a,b)=>pr(a)-pr(b)).slice(0,o.size);
+  }
+  g.review=!!review;g.queue=pick_.map(c=>({c,rep:0}));g.qi=0;g.total=g.queue.length;g.doneN=0;g.right=0;g.state='ask';g.cur=null;
+  nextLearn();
+}
+function nextLearn(){
+  const g=G;
+  if(g.qi>=g.queue.length)return learnRoundEnd();
+  const it=g.queue[g.qi];const o=lOpt();const st=lStage(it.c.id);
+  const kind=(g.review||st>=2)&&o.written?'w':'mc';
+  g.cur={it,kind,mc:kind==='mc'?singleMC(it.c,g.set.pool.concat(g.set.cards)):null,input:'',ok:null,sel:-1,before:st};
+  g.state='ask';renderLearn();
+}
+function learnGear(){return `<button class="x" data-act="lset" aria-label="Learn options">${svg('gear')}</button>`}
+function learnHeadChips(){const b=bucketCounts(G.set.cards);return `<div class="lchips" style="margin:0 0 12px">${BUCKETS.map(([k,l,c])=>`<span class="lchip" style="--bc:${c}"><i></i>${l} ${b[k]}</span>`).join('')}</div>`}
+function renderLearn(){
+  const g=G,cur=g.cur,c=cur.it.c,col=g.set.color;
+  const prog=g.doneN/Math.max(1,g.total);
+  let h=head(prog,col,learnGear());
+  const kindLbl=cur.kind==='w'?'WRITTEN':'MULTIPLE CHOICE';
+  const stLbl={new:'New card',learn:'Still learning',almost:'Almost done',done:'Mastered'}[bucketOf(c.id)];
+  h+=`<div class="gut"><div class="stage" style="--c:${col}">${learnHeadChips()}<div class="qcard"><div class="qtop"><span>Learn · ${esc(g.set.title)}${g.review?' · review':''}</span><span>${esc(stLbl)}</span></div><div class="qbody">
+   <span class="lkind">${kindLbl}</span><div class="qq">${esc(c.q)}</div>`;
+  if(cur.kind==='mc'){
+    h+=`<div class="opts">${cur.mc.o.map((o,i)=>{let cls='';if(g.state==='fb'){cls=i===cur.mc.c?'right':i===cur.sel?'wrong':''}return `<button class="opt ${cls}" data-act="lo" data-i="${i}" ${g.state==='fb'?'disabled':''}><span class="k">${i+1}</span><span>${esc(o)}</span></button>`}).join('')}</div>`;
+    if(g.state==='ask')h+=`<button class="linkbtn" data-act="lidk">Don't know?</button>`;
+  }else{
+    if(g.state==='ask')h+=`<input class="winput" id="lw" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type the answer" value="${esc(cur.input)}"><div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px"><button class="linkbtn" data-act="lidk">Don't know?</button><span class="qhint" style="margin:0">Enter to check</span></div>`;
+    else h+=`<div class="wcmp"><div class="${cur.ok?'ok':'no'}"><small>YOUR ANSWER</small>${esc(cur.input||'—')}</div>${cur.ok&&normW(cur.input)===normW(c.a)?'':`<div class="ok"><small>CORRECT ANSWER</small>${esc(c.a)}</div>`}</div>`;
+  }
+  if(g.state==='fb'){
+    const msg=cur.ok?pick(['Nice work!','You got it.','Textbook.','Nailed it.']):cur.idk?'No worries — here it is.':pick(['Not quite.','Missed that one.','Close — review it.']);
+    const prom=cur.ok&&lStage(c.id)>cur.before?(lStage(c.id)>=3?' Card mastered!':' Moved to Almost done.'):'';
+    h+=`<div class="fb ${cur.ok?'good':'badf'}"><b>${msg}${prom}</b>${cur.kind==='mc'&&!cur.ok?esc(c.a):''}${c.n?`<span class="src" style="color:var(--ink)">${esc(c.n)}</span>`:''}${protoName(c)?`<span class="src">${esc(protoName(c))}</span>`:''}</div>`;
+    if(cur.kind==='w'&&!cur.ok&&!cur.idk)h+=`<button class="linkbtn" data-act="lover">Override: I was right</button>`;
+  }
+  h+=`</div></div><div class="pfoot">${g.state==='fb'?`<button class="btn go" data-act="lnext">Continue</button>`:cur.kind==='w'?`<button class="btn go" data-act="lcheck">Check answer</button>`:''}</div></div></div>`;
+  openPlay(h);
+  const inp=document.getElementById('lw');
+  if(inp){inp.focus({preventScroll:true});inp.addEventListener('input',()=>{cur.input=inp.value});inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();learnAnswer(gradeW(inp.value,c.a),e)}})}
+}
+function learnAnswer(ok,ev,idk){
+  const g=G,cur=g.cur,c=cur.it.c;if(g.state!=='ask')return;
+  cur.ok=ok;cur.idk=!!idk;g.state='fb';
+  S.stats.ans++;
+  const st=lStage(c.id);
+  if(ok){
+    S.stats.right++;g.right++;g.doneN++;
+    if(!g.review){if(cur.kind==='mc')setLearn(c.id,(st>=2&&!lOpt().written)?3:Math.max(st,2));else setLearn(c.id,3)}
+    S.box[c.id]=Math.min(boxOf(c.id)+1,4);
+    addXP(cur.kind==='w'?10:5,ev);good();
+    if(lStage(c.id)>=3&&st<3)beep(1320,.12);
+  }else{
+    if(!g.review)setLearn(c.id,1);
+    S.box[c.id]=0;bad();
+    if(cur.it.rep<2){g.queue.push({c,rep:cur.it.rep+1});g.total++}else g.doneN++;
+    save();
+  }
+  renderLearn();
+}
+function learnOverride(ev){
+  const g=G,cur=g.cur,c=cur.it.c;
+  const last=g.queue[g.queue.length-1];if(last&&last.c===c&&last.rep===cur.it.rep+1){g.queue.pop();g.total--}
+  cur.ok=true;S.stats.right++;g.right++;g.doneN++;
+  if(!g.review)setLearn(c.id,3);
+  S.box[c.id]=Math.min((S.box[c.id]||0)+2,4);addXP(10,ev);good();renderLearn();
+}
+function learnRoundEnd(){
+  const g=G,cs=g.set.cards,b=bucketCounts(cs),col=g.set.color;
+  const all=!cs.some(c=>lStage(c.id)<3);
+  if(all&&!g.review)return learnAllDone();
+  openPlay(head(1,col)+`<div class="gut"><div class="stage res" style="--c:${col}"><div class="big">${learnPct(cs)}%</div><h2>Round ${g.round} done${g.review?' (review)':''}</h2><p class="note">${g.right} correct this round · ${b.done}/${cs.length} cards mastered</p>
+  <div class="rbars">${BUCKETS.map(([k,l,c])=>`<div style="--bc:${c}"><span>${l}</span><span class="tr"><i style="width:${b[k]/cs.length*100}%"></i></span><span>${b[k]}</span></div>`).join('')}</div>
+  <div class="pfoot" style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button class="btn" data-act="quit">Done</button><button class="btn go" data-act="lround">Next round</button></div></div></div>`);
+  g.state='end';
+}
+function learnAllDone(){
+  const g=G,col=g.set.color;confetti();addXP(25);
+  openPlay(head(1,col)+`<div class="gut"><div class="stage res" style="--c:${col}"><div class="big">100%</div><h2>Every card mastered!</h2><p class="note">${esc(g.set.title)} · ${g.set.cards.length} cards</p>
+  <div class="pfoot" style="display:grid;gap:10px"><button class="btn go" data-act="lreview">Keep reviewing (written)</button><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button class="btn" data-act="quit">Done</button><button class="btn" data-act="lreset">Restart Learn</button></div></div></div></div>`);
+  g.state='end';
+}
+function learnSettings(){
+  const g=G,o=lOpt(),col=g.set.color;g.prevState=g.state;g.state='set';
+  openPlay(head(0,col)+`<div class="gut"><div class="stage" style="--c:${col}"><div class="qcard"><div class="qtop"><span>Learn options</span><span>${esc(g.set.title)}</span></div><div class="qbody">
+  <div class="setup"><div><h3>QUESTION TYPES</h3><div class="togs"><button class="tog" aria-pressed="true" disabled>Multiple choice</button><button class="tog" data-act="lopt" data-k="written" aria-pressed="${o.written}">Written</button></div><p class="note" style="margin-top:8px">With Written on, a card is mastered after you get it right in multiple choice and then type it correctly.</p></div>
+  <div><h3>CARDS PER ROUND</h3><div class="togs">${[5,7,10,15].map(n=>`<button class="tog" data-act="lopt" data-k="size" data-v="${n}" aria-pressed="${o.size===n}">${n}</button>`).join('')}</div></div>
+  <div><h3>PROGRESS</h3><button class="btn sm" data-act="lreset">Reset Learn progress for this set</button></div></div></div></div>
+  <div class="pfoot"><button class="btn go" data-act="lstart">Start learning</button></div></div></div>`);
+}
+function learnClick(e,t){
+  const a=t.dataset.act,g=G;
+  if(a==='lo'&&g.state==='ask'){const i=+t.dataset.i;g.cur.sel=i;learnAnswer(i===g.cur.mc.c,e);return}
+  if(a==='lidk'){learnAnswer(false,e,true);return}
+  if(a==='lcheck'){const v=(document.getElementById('lw')||{}).value||'';g.cur.input=v;if(!v.trim()){learnAnswer(false,e,true);return}learnAnswer(gradeW(v,g.cur.it.c.a),e);return}
+  if(a==='lover'){learnOverride(e);return}
+  if(a==='lnext'){g.qi++;nextLearn();return}
+  if(a==='lround'){g.round++;newLearnRound(false);return}
+  if(a==='lreview'){g.round++;newLearnRound(true);return}
+  if(a==='lreset'){if(t.dataset.sure){g.set.cards.forEach(c=>{if(S.learn)delete S.learn[c.id]});save();toast('brain','Learn progress reset');g.round=1;newLearnRound(false)}else{t.dataset.sure=1;t.textContent='Tap again to reset'}return}
+  if(a==='lopt'){S.learnOpt=lOpt();if(t.dataset.k==='written')S.learnOpt.written=!S.learnOpt.written;else S.learnOpt.size=+t.dataset.v;save();learnSettings();return}
+  if(a==='lstart'){newLearnRound(false);return}
+  if(a==='lset'){learnSettings();return}
+}
+function learnKey(e){
+  const g=G;if(!g||!g.learn)return;
+  if(g.state==='ask'&&g.cur&&g.cur.kind==='mc'){const i=+e.key-1;if(i>=0&&i<g.cur.mc.o.length){g.cur.sel=i;learnAnswer(i===g.cur.mc.c)}}
+  else if(g.state==='fb'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();g.qi++;nextLearn()}
+}
+
+/* ================= TEST ================= */
+function startTest(key){
+  const set=studySet(key);if(!set||set.cards.length<2){toast('test','Need at least 2 cards for a test');return}
+  const n=set.cards.length;
+  G={type:'x',test:1,set,cfg:Object.assign({n:Math.min(20,n),mc:true,tf:true,w:false},S.testOpt||{}),state:'setup',stop:()=>{}};
+  G.cfg.n=Math.min(G.cfg.n,n);renderTestSetup();
+}
+function renderTestSetup(){
+  const g=G,c=g.cfg,n=g.set.cards.length,col=g.set.color;
+  const counts=[...new Set([5,10,20,n].filter(x=>x<=n))];
+  openPlay(head(0,col)+`<div class="gut"><div class="stage" style="--c:${col}"><div class="qcard"><div class="qtop"><span>Practice test</span><span>${n} cards</span></div><div class="qbody">
+  <div class="qq">${esc(g.set.title)}</div>
+  <div class="setup"><div><h3>QUESTIONS</h3><div class="togs">${counts.map(x=>`<button class="tog" data-act="tn" data-v="${x}" aria-pressed="${c.n===x}">${x===n?'All '+x:x}</button>`).join('')}</div></div>
+  <div><h3>QUESTION TYPES</h3><div class="togs"><button class="tog" data-act="tt" data-k="mc" aria-pressed="${c.mc}">Multiple choice</button><button class="tog" data-act="tt" data-k="tf" aria-pressed="${c.tf}">True / False</button><button class="tog" data-act="tt" data-k="w" aria-pressed="${c.w}">Written</button></div></div></div>
+  <p class="note" style="margin-top:14px">Answer everything, then submit. You'll get a score and every miss with the right answer.</p></div></div>
+  <div class="pfoot"><button class="btn go" data-act="tgo" ${c.mc||c.tf||c.w?'':'disabled style="opacity:.5"'}>Start test</button></div></div></div>`);
+}
+function buildTest(){
+  const g=G,c=g.cfg;S.testOpt=Object.assign({},c);save();
+  const kinds=[c.mc&&'mc',c.tf&&'tf',c.w&&'w'].filter(Boolean);
+  const pool=g.set.pool.concat(g.set.cards);
+  const cards=shuffle(g.set.cards).sort((a,b)=>boxOf(a.id)-boxOf(b.id)+(Math.random()-.5)*2).slice(0,c.n);
+  g.qs=cards.map((card,i)=>{let k=kinds[i%kinds.length];if(k==='w'&&card.a.length>90&&kinds.length>1)k=kinds.find(x=>x!=='w');
+    if(k==='mc'){const m=singleMC(card,pool);return {k,card,o:m.o,c:m.c,sel:-1}}
+    if(k==='tf'){const t=tfQ(card,pool);return {k,card,shown:t.shown,truth:t.truth,sel:null}}
+    return {k,card,input:'',ov:false}});
+  g.qs=shuffle(g.qs);g.state='take';renderTest();
+}
+function testScore(q){if(q.k==='mc')return q.sel===q.c;if(q.k==='tf')return q.sel===q.truth;return q.ov||gradeW(q.input,q.card.a)}
+function renderTest(){
+  const g=G,col=g.set.color,done=g.state==='done';
+  const answered=g.qs.filter(q=>q.k==='w'?q.input.trim():q.k==='mc'?q.sel>=0:q.sel!==null).length;
+  let right=0;if(done)right=g.qs.filter(testScore).length;
+  const pct=done?Math.round(right/g.qs.length*100):0;
+  let h=head(done?1:answered/g.qs.length,col,`<div class="combo">${done?pct+'%':answered+'/'+g.qs.length}</div>`);
+  h+=`<div class="gut"><div class="stage" style="--c:${col}">`;
+  if(done)h+=`<div class="res" style="text-align:center;padding-top:6px"><div class="big">${pct}%</div><h2>${right} of ${g.qs.length} correct</h2><p class="note">${pct>=90?'Ready for the street.':pct>=70?'Solid. Clean up the misses below.':'Keep at it. Run Learn on this set, then retest.'}</p></div>`;
+  else h+=`<div class="qq" style="margin-top:6px">${esc(g.set.title)} · test</div><p class="qhint">${g.qs.length} questions · scroll to answer, then submit at the bottom</p>`;
+  g.qs.forEach((q,i)=>{
+    const ok=done?testScore(q):null;
+    h+=`<div class="tq ${done?(ok?'ok':'no'):''}" id="tq${i}"><span class="tn">${i+1} OF ${g.qs.length} · ${q.k==='mc'?'MULTIPLE CHOICE':q.k==='tf'?'TRUE / FALSE':'WRITTEN'}</span><div class="qq">${esc(q.card.q)}</div>`;
+    if(q.k==='mc')h+=`<div class="opts">${q.o.map((o,j)=>{let cls='';if(done)cls=j===q.c?'right':j===q.sel?'wrong':'';else if(q.sel===j)cls='sel';return `<button class="opt ${cls}" data-act="to" data-q="${i}" data-i="${j}" ${done?'disabled':''}><span class="k">${'ABCD'[j]}</span><span>${esc(o)}</span></button>`}).join('')}</div>`;
+    else if(q.k==='tf')h+=`<div class="prop">${esc(q.shown)}</div><div class="tfrow">${[[true,'True'],[false,'False']].map(([v,l])=>{let cls='';if(done)cls=v===q.truth?'right':v===q.sel?'wrong':'';else if(q.sel===v)cls='sel';return `<button class="opt ${cls}" data-act="ttf" data-q="${i}" data-v="${v?1:0}" ${done?'disabled':''} style="justify-content:center">${l}</button>`}).join('')}</div>`;
+    else h+=done?`<div class="wcmp"><div class="${ok?'ok':'no'}"><small>YOUR ANSWER</small>${esc(q.input||'—')}</div></div>${!ok?`<button class="linkbtn" data-act="tov" data-q="${i}">Override: I was right</button>`:''}`:`<input class="winput" data-w="${i}" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type the answer" value="${esc(q.input)}">`;
+    if(done&&(!ok||q.k!=='mc'))h+=`<div class="key">Answer: <b>${esc(q.card.a)}</b>${q.card.n?`<br><span class="note">${esc(q.card.n)}</span>`:''}</div>`;
+    h+=`</div>`;
+  });
+  h+=`<div class="pfoot">${done?`<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button class="btn" data-act="quit">Done</button><button class="btn go" data-act="tnew">New test</button></div>`:`<button class="btn go" data-act="tsub">Submit test${answered<g.qs.length?` (${g.qs.length-answered} unanswered)`:''}</button>`}</div></div></div>`;
+  const sc=$('#play').scrollTop;openPlay(h);$('#play').scrollTop=sc;
+  document.querySelectorAll('#play [data-w]').forEach(inp=>inp.addEventListener('input',()=>{g.qs[+inp.dataset.w].input=inp.value;const sub=document.querySelector('[data-act=tsub]');const left=g.qs.filter(q=>q.k==='w'?!q.input.trim():q.k==='mc'?q.sel<0:q.sel===null).length;if(sub)sub.textContent='Submit test'+(left?` (${left} unanswered)`:'');const cmb=document.querySelector('#play .combo');if(cmb)cmb.textContent=(g.qs.length-left)+'/'+g.qs.length}));
+}
+function submitTest(ev){
+  const g=G;g.state='done';let right=0;
+  g.qs.forEach(q=>{const ok=testScore(q);S.stats.ans++;if(ok){right++;S.stats.right++;S.box[q.card.id]=Math.min(boxOf(q.card.id)+1,4)}else S.box[q.card.id]=0});
+  const pct=Math.round(right/g.qs.length*100);
+  S.tbest=S.tbest||{};if(S.tbest[g.set.key]==null||pct>S.tbest[g.set.key])S.tbest[g.set.key]=pct;
+  addXP(right*6+(pct===100?30:0),ev);if(pct===100)confetti();if(pct>=70)good();else bad();
+  save();$('#play').scrollTop=0;renderTest();$('#play').scrollTop=0;
+}
+function testClick(e,t){
+  const a=t.dataset.act,g=G;
+  if(a==='tn'){g.cfg.n=+t.dataset.v;renderTestSetup();return}
+  if(a==='tt'){g.cfg[t.dataset.k]=!g.cfg[t.dataset.k];renderTestSetup();return}
+  if(a==='tgo'){if(g.cfg.mc||g.cfg.tf||g.cfg.w)buildTest();return}
+  if(g.state==='take'){
+    if(a==='to'){g.qs[+t.dataset.q].sel=+t.dataset.i;beep(520,.03);renderTest();return}
+    if(a==='ttf'){g.qs[+t.dataset.q].sel=t.dataset.v==='1';beep(520,.03);renderTest();return}
+    if(a==='tsub'){if(t.dataset.sure||!g.qs.some(q=>q.k==='w'?!q.input.trim():q.k==='mc'?q.sel<0:q.sel===null))submitTest(e);else{t.dataset.sure=1;t.textContent='Some are blank — tap again to submit'}return}
+  }
+  if(g.state==='done'){
+    if(a==='tov'){const q=g.qs[+t.dataset.q];q.ov=true;S.box[q.card.id]=Math.min(boxOf(q.card.id)+1,4);const right=g.qs.filter(testScore).length;const pct=Math.round(right/g.qs.length*100);if(pct>(S.tbest[g.set.key]||0))S.tbest[g.set.key]=pct;save();renderTest();return}
+    if(a==='tnew'){g.state='setup';renderTestSetup();return}
+  }
+}
+
+/* ----- shared play-click hook ----- */
+function studyPlayClick(e,t){if(!G)return false;if(G.learn){learnClick(e,t);return true}if(G.test){testClick(e,t);return true}return false}
+
+/* ================= SET PAGE PIECES ================= */
+let termFilter='all';
+function modesHTML(key,o={}){
+  const set=studySet(key);if(!set)return '';const cs=set.cards;const b=bucketCounts(cs);const sc=shortCards(cs);
+  const tb=(S.tbest||{})[key];
+  const row=(attrs,ic,c,t,sub,right,dis)=>`<button class="mode" ${attrs} style="--c:${c}" ${dis?'disabled':''}><span class="mi">${svg(ic)}</span><span><b>${t}</b><small>${sub}</small></span>${right?`<span class="mr">${right}</span>`:'<span></span>'}</button>`;
+  let h='<div class="modes">';
+  if(o.page)h+=row(`data-pg="${o.page}" data-pt="${esc(o.pageTitle)}"`,'page','#c0c6e0','Read the page','The page from your protocol book','');
+  h+=row(`data-st="flash" data-set="${key}"`,'cards','#4da3ff','Flashcards','Flip through, weakest first',cs.length+' cards');
+  h+=row(`data-st="learn" data-set="${key}"`,'brain','#ff6bd6','Learn','Multiple choice, then type it to master',b.done+'/'+cs.length+' mastered');
+  h+=row(`data-st="test" data-set="${key}"`,'test','#ffd23f','Test','Practice test with a score at the end',tb!=null?'Best '+tb+'%':'');
+  h+=row(`data-st="match" data-set="${key}"`,'match','#3ddc84','Match','Pair questions and answers against the clock','',sc.length<6);
+  h+=row(`data-st="blast" data-set="${key}"`,'rocket','#7cf3ff','Blast','Shoot the right answer before it lands','',sc.length<8);
+  h+=row(`data-st="tf" data-set="${key}"`,'tf','#ff9f1c','True or False','45-second rush','',sc.length<8);
+  if(o.extra)h+=o.extra;
+  return h+'</div>';
+}
+function masteryHTML(cards){
+  const b=bucketCounts(cards),n=cards.length||1;
+  return `<span class="mpill">${learnPct(cards)}% Mastery</span><div class="mbars">${BUCKETS.slice(1).reverse().map(([k,,c])=>b[k]?`<i style="width:${b[k]/n*100}%;background:${c}"></i>`:'').join('')}</div>`;
+}
+function termsHTML(cards){
+  const b=bucketCounts(cards);
+  const list=termFilter==='all'?cards:cards.filter(c=>bucketOf(c.id)===termFilter);
+  return `<div class="buckets"><button class="bk" data-tfl="all" aria-pressed="${termFilter==='all'}">All (${cards.length})</button>${BUCKETS.map(([k,l,c])=>`<button class="bk" data-tfl="${k}" aria-pressed="${termFilter===k}" style="--bc:${c}"><i></i>${l} (${b[k]})</button>`).join('')}</div>
+  <div class="terms" style="--c:var(--xp)">${list.length?list.map(c=>`<div class="term" style="--bc:${BC[bucketOf(c.id)]}"><b>${esc(c.q)}</b><span>${esc(c.a)}</span>${c.n?`<small>${esc(c.n)}</small>`:''}</div>`).join(''):'<p class="note">No cards in this group.</p>'}</div>`;
+}
+function studyStart(mode,key){
+  const set=studySet(key);if(!set)return;
+  if(mode==='flash')return startFlash(set.title,set.color,set.cards);
+  if(mode==='learn'){startLearn(key);return}
+  if(mode==='test')return startTest(key);
+  const sc=shortCards(set.cards);
+  if(!window.PQX)return;
+  if(mode==='match'){if(sc.length<6)return toast('match','Needs 6 short cards');return PQX.startMatch(sc)}
+  if(mode==='blast'){if(sc.length<8)return toast('rocket','Needs 8 short cards');return PQX.startAst(sc)}
+  if(mode==='tf'){if(sc.length<8)return toast('tf','Needs 8 short cards');return PQX.startSwipe(sc)}
+}
+
 /* ---------------- views ---------------- */
+const BOOK_ORDER=['pol','proc','card','med','resp','ob','trau','app'];
 function secTilesHTML(){
-  return SECS.map(s=>{const ps=PROTOS.filter(p=>p.sec===s.id&&ageOK(p));const cards=ps.flatMap(p=>p.cards);const m=mastery(cards);
+  const tiles=BOOK_ORDER.map(id=>SEC[id]).filter(Boolean).map(s=>{const ps=PROTOS.filter(p=>p.sec===s.id&&ageOK(p));const cards=ps.flatMap(p=>p.cards);const m=mastery(cards);
     const meta=s.id==='pol'||s.id==='proc'?`${BOOK[s.id].length} in the book · ${cards.length} cards`:`${ps.length} protocols · ${cards.length} cards`;
-    return `<a class="tile" href="#sec/${s.id}" style="--c:var(--${s.id});text-decoration:none;color:inherit"><div class="ic">${svg(s.ic)}</div><span class="pct">${Math.round(m*100)}%</span><h3>${esc(s.name)}</h3><div class="meta">${esc(s.blurb)}</div><div class="meta">${meta}</div><div class="bar"><i style="width:${m*100}%"></i></div></a>`}).join('');
+    return `<a class="tile" href="#sec/${s.id}" style="--c:var(--${s.id});text-decoration:none;color:inherit"><div class="ic">${svg(s.ic)}</div><span class="pct">${Math.round(m*100)}%</span><h3>${esc(s.name)}</h3><div class="meta">${esc(s.blurb)}</div><div class="meta">${meta}</div><div class="bar"><i style="width:${m*100}%"></i></div></a>`});
+  const fc=DRUGS.flatMap(drugCards);const fm=learnPct(fc)/100;
+  tiles.push(`<a class="tile" href="#pharm" style="--c:var(--pharm);text-decoration:none;color:inherit"><div class="ic">${svg('pill')}</div><span class="pct">${Math.round(fm*100)}%</span><h3>Drug Formulary</h3><div class="meta">Appendix 3 · every CFD drug with doses, indications and contraindications</div><div class="meta">${DRUGS.length} drugs · ${fc.length} cards</div><div class="bar"><i style="width:${fm*100}%"></i></div></a>`);
+  return tiles.join('');
 }
 function ageSwitch(){return `<div class="seg" role="group" aria-label="Patient age">${[['all','All ages'],['A','Adult'],['P','Peds']].map(([k,l])=>`<button data-gage="${k}" aria-pressed="${ageG===k}">${l}</button>`).join('')}</div>`}
 function vHome(){
@@ -775,20 +1134,25 @@ function vHome(){
    <div class="week">${week}</div></div>
    <div class="quick">
     <button class="qbtn" data-go="daily" style="background:linear-gradient(135deg,#ffd23f,#ff9f1c)"><span><small>${S.daily===today()?'Done today · replay for practice':'10 mixed · 2× XP'}</small><big>Daily Challenge</big></span>${svg('star')}</button>
-    ${last?`<a class="qbtn" href="#p/${last.id}" style="background:linear-gradient(135deg,#3ddc84,#5ce1e6);text-decoration:none"><span><small>Continue · ${ageLabel(last.age)}</small><big>${esc(last.name)}</big></span>${svg('book')}</a>`:`<a class="qbtn" href="#book" style="background:linear-gradient(135deg,#3ddc84,#5ce1e6);text-decoration:none"><span><small>Start with any section</small><big>Open the Protocols</big></span>${svg('book')}</a>`}
+    ${last?`<a class="qbtn" href="#p/${last.id}" style="background:linear-gradient(135deg,#3ddc84,#5ce1e6);text-decoration:none"><span><small>Continue · ${ageLabel(last.age)}</small><big>${esc(last.name)}</big></span>${svg('book')}</a>`:`<a class="qbtn" href="#pharm" style="background:linear-gradient(135deg,#ff6bd6,#b980ff);text-decoration:none"><span><small>Appendix 3</small><big>Drug Formulary</big></span>${svg('pill')}</a>`}
     <button class="qbtn" data-go="weak" style="background:linear-gradient(135deg,#7cf3ff,#4da3ff)"><span><small>Your shakiest cards</small><big>Fix Weak Spots</big></span>${svg('bolt')}</button>
     <button class="qbtn" data-go="call" style="background:linear-gradient(135deg,#ff6b6b,#ff6bd6)"><span><small>Random branching call</small><big>Run a Call</big></span>${svg('siren')}</button>
    </div></section>
    ${recent.length>1?`<h2 class="sec">Jump back in</h2><div class="plist">${recent.slice(1).map(protoRow).join('')}</div>`:''}
-   <h2 class="sec">Protocol sections <small><a href="#book">See all</a></small></h2><div class="tiles">${secTilesHTML()}</div>`;
+   <div style="display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin:34px 0 14px"><h2 class="sec" style="margin:0">Protocol book <small>Same order as the book</small></h2>${ageSwitch()}</div><div class="tiles">${secTilesHTML()}</div>`;
 }
 let ageG='all';try{ageG=localStorage.getItem('pq.age')||'all'}catch(e){}
 const ageOK=p=>ageG==='all'||!p.age||p.age===ageG;
 function protoRow(p){const pm=mastery(p.cards);return `<a class="prow" href="#p/${p.id}" style="--c:var(--${p.sec});text-decoration:none;color:inherit"><span class="age">${p.sec==="proc"?"PROCEDURE":p.sec==="pol"?"POLICY":ageLabel(p.age)}</span><div><h3>${esc(p.name)}</h3><div class="meta">${starsHTML(pm)}<span>${p.cards.length} cards</span>${p.flow?'<span>order game</span>':''}<span>p. ${p.p[0]}${p.p[1]!==p.p[0]?'–'+p.p[1]:''}</span><div class="bar mbar"><i style="width:${pm*100}%"></i></div></div></div><span class="chev">›</span></a>`}
 function vBook(){
-  return `<div class="band" style="--c:var(--card)"><div><h1>Protocols</h1><p>Same sections as your protocol book. Pick a section, then a protocol.</p></div>${ageSwitch()}</div>
+  return `<div class="band" style="--c:var(--card)"><div><h1>Protocols</h1><p>Same order as your protocol book. Pick a section, then a protocol, then how you want to study it.</p></div>${ageSwitch()}</div>
   <div class="tiles" style="margin-top:16px">${secTilesHTML()}</div>`;
 }
+function rhythmHTML(){
+  const b=[['1','3-lead · Basic','NSR, brady, tach, VF, VT, asystole'],['2','3-lead · Intermediate','AF, flutter, blocks, junctional, PVCs, paced'],['3','3-lead · Hard','Wenckebach vs Mobitz II, complete block, torsades, fine VF, WPW'],['mix','3-lead · Mixed','Everything']].map(([k,a,c])=>`<button class="drill" data-rq="3:${k}">${a}<small>${c}</small></button>`).join('');
+  return `<h2 class="sec">Rhythm practice <small>Simulated strips, drawn fresh every round</small></h2><div class="drills">${b}<button class="drill" data-mode="rush">Rhythm Rush<small>60 seconds of strips · wrong costs 3 s</small></button></div>${twelveHTML()}`;
+}
+function twelveHTML(){return `<div class="drills">${[['2','12-lead · Core','Normal, inferior and anterior STEMI'],['3','12-lead · Hard','Lateral STEMI, BBBs, WPW, hyperK, pericarditis, SVT w/ aberrancy vs VT'],['mix','12-lead · Mixed','All 12-lead patterns']].map(([k,a,c])=>`<button class="drill" data-rq="12:${k}">${a}<small>${c}</small></button>`).join('')}</div><p class="note">Simulated tracings for training. Practise on real strips too.</p>`}
 function vSection(id){
   const s=SEC[id];if(!s)return vBook();
   const ps=PROTOS.filter(p=>p.sec===id&&ageOK(p));
@@ -798,39 +1162,75 @@ function vSection(id){
   const bookLeft=(BOOK[id]||[]).map((b,i)=>[b,i]).filter(([b])=>!PROTOS.some(p=>p.sec===id&&p.p[0]===b[1]));
   const book=bookLeft.length?`<h2 class="sec">${id==='pol'?'More policies':'More procedures'} <small>Book pages only</small></h2><div class="plist">${bookLeft.map(([b,i])=>`<div class="prow" style="--c:var(--${id})"><span class="age">${id==='pol'?'POLICY':'PROC'} ${i+1}</span><div><h3>${esc(b[0])}</h3><div class="meta">p. ${b[1]}${b[2]?'–'+b[2]:''}</div></div><div class="acts"><button class="btn sm" data-pg="${b[1]}-${b[2]||b[1]}" data-pt="${esc(b[0])}">${svg('page')}Page</button></div></div>`).join('')}</div>`:'';
   const hasAges=PROTOS.some(p=>p.sec===id&&p.age==='P')&&PROTOS.some(p=>p.sec===id&&p.age==='A');
-  return `<p><a href="#book">← Protocols</a></p><div class="band" style="--c:var(--${id})"><div><h1>${esc(s.name)}</h1><p>${esc(s.blurb)} · ${Math.round(m*100)}% mastered</p></div>
+  const secCalls=CALLS.filter(c=>c.sec===id&&(ageG==='all'||c.age===ageG));
+  return `<p><a href="#home">← Protocols</a></p><div class="band" style="--c:var(--${id})"><div><h1>${esc(s.name)}</h1><p>${esc(s.blurb)} · ${Math.round(m*100)}% mastered</p></div>
    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">${hasAges?ageSwitch():''}
-   ${allCards.length?`<button class="btn go" data-secq="${id}">${svg('quiz')}Section quiz</button><button class="btn" data-secf="${id}">${svg('cards')}Mixed cards</button>`:''}</div></div>
-   ${id==='pol'?`<div class="drills" style="margin-top:14px"><button class="drill" data-mode="chart">Destination Chart<small>Fill in the hospital chart</small></button><button class="drill" data-mode="dest">Destination Dash<small>Patient → hospital</small></button></div>`:''}
-   ${groups.map(([l,list])=>`${groups.length>1?`<h2 class="sec">${l}</h2>`:''}<div class="plist" style="margin-top:${groups.length>1?0:16}px">${list.map(protoRow).join('')}</div>`).join('')}${book}`;
+   </div></div>
+   ${id==='card'?rhythmHTML():''}
+   ${groups.map(([l,list])=>`${groups.length>1?`<h2 class="sec">${l}</h2>`:''}<div class="plist" style="margin-top:${groups.length>1?0:16}px">${list.map(protoRow).join('')}</div>`).join('')}${book}
+   ${allCards.length?`<h2 class="sec">Study the whole section <small>${allCards.length} cards${hasAges&&ageG!=='all'?' · '+(ageG==='P'?'peds':'adult')+' only':''}</small></h2>${masteryHTML(allCards).replace('<div class="mbars"','<div class="mbars" style="margin-top:10px"')}${modesHTML('s:'+id,{extra:ps.some(p=>p.flow)?`<button class="mode" data-sord="${id}" style="--c:#b980ff"><span class="mi">${svg('list')}</span><span><b>Treatment Order</b><small>5 random ${id==='proc'?'procedures':'protocols'} from this section</small></span><span class="mr">${ps.filter(p=>p.flow).length}</span></button>`:''})}`:''}
+   ${secCalls.length?`<h2 class="sec">Calls <small>Branching patient calls from this section</small></h2><div class="calls">${secCalls.map(callCard).join('')}</div>`:''}`;
+}
+/* ----- procedures & policies a protocol uses ----- */
+const REFKW={
+ 'CPAP':/\bcpap\b/,'Bougie':/bougie|tube introducer/,'Orotracheal Intubation':/intubat/,'Needle Cricothyrotomy':/needle cric/,'Surgical Cricothyrotomy':/surgical (airway|cric)|cricothyrotomy/,
+ 'Suctioning – Basic':/suction/,'Suctioning – Tracheal':/tracheal suction|suction(ing)? (the|an?) (et|endotracheal|trach)/,'Air-Q Airway':/air-?q\b|\bbiad\b|blind insertion/,'Capnography':/capnograph|etco|end.?tidal/,
+ 'Nebulizer Therapy':/nebuli/,'Pulse Oximetry':/\bspo|pulse ox|o2 sat|oxygen saturation/,'APGAR':/apgar/,'Blood Glucose':/blood glucose|\bbgl\b|glucose analysis/,'Rapid NIHSS':/nihss/,
+ 'ECG & 12-Lead Placement':/12[- ]?lead|15[- ]?lead|lead placement/,'Glasgow Coma Score':/\bgcs\b|glasgow/,'Pediatric Assessment':/pediatric assessment|broselow/,'12-Lead & Code STEMI':/stemi|12[- ]?lead/,
+ 'AED':/\baed\b/,'Manual Defibrillation':/defibrillat|\bdefib\b/,'Double Sequential Defib':/double sequential|\bdsed\b/,'External Pacing':/pacing|\bpace at\b/,'Synchronized Cardioversion':/cardiover(?!sion sedation)/,
+ 'SQ and IM Injections':/intramuscular|subcutaneous|\bsq\b/,'Restraints':/restrain(?!ts?(\/| or )protective)/,'Chest Decompression':/decompression|needle thoracostomy/,'Childbirth':/childbirth|deliver(y|ing) the (infant|baby)/,
+ 'CPR Standards':/\bcpr\b|compressions/,'Digital Block':/digital block/,'Gastric Tube':/gastric tube|orogastric|\bog tube/,'LUCAS Device':/lucas/,'Spinal Precautions':/spinal (precaution|motion|immobil)|c-collar/,
+ 'Splinting':/splint/,'Video Laryngoscope':/video ?la?ryn|camera blade|video scope/,'Ventilator':/ventilator/,'Blood Draw':/blood draw/,'Central Line Maintenance':/central line|central venous/,
+ 'External Jugular':/external jugular|\bej\b/,'Existing Catheters':/existing catheter|dialysis catheter/,'Intraosseous':/\bio\b|intraosseous/,'Wound Cleaning':/wound care|wound clean/,'Wound Packing':/wound packing|hemostatic/,
+ 'SAM Pelvic Sling':/pelvic (sling|binder)/,'Slishman Traction Splint':/traction splint|slishman/,'Tourniquet C-A-T':/tourniquet|\bc-a-t\b/,'Tourniquet SWAT-T':/swat-?t/,'Non-Lethal LE Weapons':/taser|pepper spray/,
+ 'Air Evacuation':/air (medical|evac|transport)|helicopter/,'Transportation: Destination Decisions':/burn center|stroke center|comprehensive stroke|trauma center|pci|cath lab|destination decision/,
+ 'Transportation: Trauma Criteria':/trauma criteria|trauma (alert|activation)|level (i|ii|1|2) trauma/,'Mental Health Transport':/mental health|psychiatric/,'Law Enforcement Custody':/law enforcement|custody|handcuff/,
+ 'Freestanding Emergency Centers (FEC)':/freestanding|\bfec\b/,'Criteria for Death / Withholding':/criteria for death|withhold|rigor mortis|lividity|decomposition/,'Discontinuation of Resuscitation':/terminat(e|ion) (of )?(cpr|resus|efforts)|discontinu(e|ation) (of )?resus/,
+ 'DNR and Advance Directives':/\bdnr\b|advance directive|\bootn?h\b/,'Patient / No Patient':/refus/,'Mini Mental Status':/mini mental/,'Poison Center':/poison (center|control)/,'Safe Transport of Pediatrics':/car seat|safe transport/,'Neglect / Abuse Reporting':/abuse|neglect/
+};
+let REFIDX=null;
+const protoText=p=>(p.cards.map(c=>c.q+' '+c.a+' '+(c.n||'')).join(' ')+' '+(p.flow||[]).flatMap(b=>b.steps.map(s=>s.t)).join(' ')).toLowerCase();
+function refIndex(){if(REFIDX)return REFIDX;const uses=new Map(),usedBy=new Map();
+  const refs=PROTOS.filter(x=>(x.sec==='proc'||x.sec==='pol')&&REFKW[x.name]);
+  for(const p of PROTOS){if(p.sec==='proc'||p.sec==='pol')continue;const t=protoText(p);const hit=refs.filter(r=>REFKW[r.name].test(t));uses.set(p.id,hit);hit.forEach(r=>{if(!usedBy.has(r.id))usedBy.set(r.id,[]);usedBy.get(r.id).push(p)})}
+  return REFIDX={uses,usedBy}}
+function refsHTML(p){
+  const {uses,usedBy}=refIndex();
+  const chip=x=>`<a class="drug" href="#p/${x.id}" style="text-decoration:none;color:inherit;--c:var(--${x.sec})"><b>${esc(x.name)}</b><small>${x.sec==='proc'?'Procedure':x.sec==='pol'?'Policy':ageLabel(x.age)+' · '+esc(SEC[x.sec].name)} · p. ${x.p[0]}</small></a>`;
+  if(p.sec==='proc'||p.sec==='pol'){const l=(usedBy.get(p.id)||[]).filter(ageOK);return l.length?`<h2 class="sec">Protocols that use this <small>${l.length}</small></h2><div class="drugs">${l.map(chip).join('')}</div>`:''}
+  const l=uses.get(p.id)||[];const pr=l.filter(x=>x.sec==='proc'),po=l.filter(x=>x.sec==='pol');
+  return (pr.length?`<h2 class="sec">Procedures in this protocol <small>${pr.length}</small></h2><div class="drugs">${pr.map(chip).join('')}</div>`:'')+(po.length?`<h2 class="sec">Policies in this protocol <small>${po.length}</small></h2><div class="drugs">${po.map(chip).join('')}</div>`:'');
 }
 function vProto(id){
   const p=PROTOS.find(x=>x.id===id);if(!p)return vBook();
   S.recent=[p.id,...(S.recent||[]).filter(x=>x!==p.id)].slice(0,6);
-  const m=mastery(p.cards);const col=`var(--${p.sec})`;
+  const col=`var(--${p.sec})`;const key='p:'+p.id;
   const calls=CALLS.filter(c=>c.sec===p.sec&&c.steps.some(st=>st.p>=p.p[0]&&st.p<=p.p[1]));
   const txt=p.cards.map(c=>c.a+' '+c.q).join(' ').toLowerCase()+' '+(p.flow||[]).flatMap(b=>b.steps.map(s=>s.t)).join(' ').toLowerCase();
   const drugs=DRUGS.filter(d=>{const n=d.name.split(/[ (/]/)[0].toLowerCase();return n.length>3&&txt.includes(n)||txt.includes(d.brand.split(/[ /·]/)[0].toLowerCase())&&d.brand.length>3});
-  const known=p.cards.filter(c=>boxOf(c.id)>=2).length;
+  const ob=(S.arcade||{})['order_p_'+p.id];
+  let extra='';
+  if(p.flow)extra+=`<button class="mode" data-ps="${p.id}" style="--c:#b980ff"><span class="mi">${svg('list')}</span><span><b>Treatment Order</b><small>${p.flow.length} situation${p.flow.length>1?'s':''} in book order</small></span>${ob!=null?`<span class="mr">Best ${ob}%</span>`:'<span></span>'}</button>`;
+  if(p.name.includes('Destination'))extra+=`<button class="mode" data-mode="chart" style="--c:#c0c6e0"><span class="mi">${svg('shield')}</span><span><b>Destination Chart</b><small>Fill in the hospital chart</small></span><span></span></button><button class="mode" data-mode="dest" style="--c:#b980ff"><span class="mi">${svg('siren')}</span><span><b>Destination Dash</b><small>Patient → first-choice hospital</small></span><span></span></button>`;
+  if(calls.length)extra+=`<button class="mode" data-call="${pick(calls).id}" style="--c:var(--calls)"><span class="mi">${svg('siren')}</span><span><b>Run a call</b><small>${calls.length} branching call${calls.length>1?'s':''} use this protocol</small></span><span></span></button>`;
   return `<p><a href="#sec/${p.sec}">← ${esc(SEC[p.sec].name)}</a></p>
-  <div class="band" style="--c:${col}"><div><p style="margin:0 0 6px;font-weight:800;color:var(--ink)">${ageLabel(p.age)} · book p. ${p.p[0]}${p.p[1]!==p.p[0]?'–'+p.p[1]:''}</p><h1>${esc(p.name)}</h1><p>${starsHTML(m)} ${known}/${p.cards.length} cards known · ${Math.round(m*100)}% mastered</p></div></div>
-  <h2 class="sec">Study this protocol</h2>
-  <div class="drills pact">
-   <button class="drill" data-pg="${p.p[0]}-${p.p[1]}" data-pt="${esc(p.name)}">${svg('page')}Read the page<small>The flowchart from your book</small></button>
-   <button class="drill" data-pf="${p.id}">${svg('cards')}Flashcards<small>${p.cards.length} cards, weakest first</small></button>
-   <button class="drill" data-pq="${p.id}">${svg('quiz')}Quiz<small>10 questions, 3 hearts</small></button>
-   ${p.flow?`<button class="drill" data-ps="${p.id}">${svg('list')}Treatment Order<small>${p.flow.length} branch${p.flow.length>1?'es':''} in book order</small></button>`:''}
-   ${p.name.includes('Destination')?`<button class="drill" data-mode="chart">${svg('shield')}Destination Chart<small>Fill in the chart</small></button>`:''}
-  </div>
-  ${calls.length?`<h2 class="sec">Calls that use it</h2><div class="calls">${calls.map(callCard).join('')}</div>`:''}
-  ${drugs.length?`<h2 class="sec">Drugs in this protocol</h2><div class="drugs">${drugs.map(d=>`<a class="drug" href="#drug/${d.id}" style="text-decoration:none;color:inherit"><b>${esc(d.name)}</b><small>${esc(d.cat)}</small></a>`).join('')}</div>`:''}`;
+  <div class="shero" style="--c:${col}"><h1>${esc(p.name)}</h1><div class="smeta"><span style="color:${col}">${p.sec==='proc'?'Procedure':p.sec==='pol'?'Policy':ageLabel(p.age)}</span><span class="dot"></span><span>${esc(SEC[p.sec].name)}</span><span class="dot"></span><span>book p. ${p.p[0]}${p.p[1]!==p.p[0]?'–'+p.p[1]:''}</span><span class="dot"></span><span>${p.cards.length} terms</span></div>${masteryHTML(p.cards)}</div>
+  <h2 class="sec">Study</h2>${modesHTML(key,{page:p.p[0]+'-'+p.p[1],pageTitle:p.name,extra})}
+  ${/12-Lead & Code STEMI|ECG & 12-Lead/.test(p.name)?`<h2 class="sec">12-lead practice</h2>${twelveHTML()}`:''}
+  ${calls.length>1?`<h2 class="sec">Calls that use it</h2><div class="calls">${calls.map(callCard).join('')}</div>`:''}
+  ${refsHTML(p)}
+  ${drugs.length?`<h2 class="sec">Drugs in this protocol</h2><div class="drugs">${drugs.map(d=>`<a class="drug" href="#drug/${d.id}" style="text-decoration:none;color:inherit"><b>${esc(d.name)}</b><small>${esc(d.cat)}</small></a>`).join('')}</div>`:''}
+  <h2 class="sec">Terms <small>${p.cards.length}</small></h2>${termsHTML(p.cards)}`;
 }
 let pharmCat='All';
 function vPharm(){
   const cats=['All',...new Set(DRUGS.map(d=>d.cat))];
   const ds=DRUGS.filter(d=>pharmCat==='All'||d.cat===pharmCat);
-  return `<div class="band" style="--c:var(--pharm)"><div><h1>Pharm Lab</h1><p>Indications &amp; doses from your Drug Dose Anki Cards doc; mechanism from your formulary doc; class, onset, side effects, extra contraindications, warnings and interactions from StatPearls and FDA DailyMed labels.</p></div></div>
-  <h2 class="sec">Drill by section <small>All drugs${pharmCat!=='All'?' in '+esc(pharmCat):''}</small></h2>
+  return `<div class="band" style="--c:var(--pharm)"><div><h1>Drug Formulary</h1><p>Indications &amp; doses from your Drug Dose Anki Cards doc; mechanism from your formulary doc; class, onset, side effects, extra contraindications, warnings and interactions from StatPearls and FDA DailyMed labels.</p></div></div>
+  <p style="margin-top:10px"><a href="#home">← Protocols</a></p>
+  <h2 class="sec">Study the whole formulary</h2>${masteryHTML(DRUGS.flatMap(drugCards)).replace('<div class="mbars"','<div class="mbars" style="margin-top:10px"')}${modesHTML('f:all')}
+  <h2 class="sec">Peds dose math</h2><div class="drills"><button class="drill" data-go="rapid">Rapid Fire<small>60 seconds of random kids, real CFD mg/kg doses and caps · best ${S.stats.rapidBest}</small></button></div>
+  <h2 class="sec">Drill by topic <small>All drugs${pharmCat!=='All'?' in '+esc(pharmCat):''}</small></h2>
   <div class="drills">${Object.entries(DRUGQ).map(([k,v])=>`<button class="drill" data-dq="${k}">${esc(v.name)}<small>${esc(v.sub)}</small></button>`).join('')}<button class="drill" data-dq="mix">Mixed<small>Everything, shuffled</small></button></div>
   <div class="chipsrow">${cats.map(c=>`<button class="fchip" data-cat="${esc(c)}" aria-pressed="${pharmCat===c}">${esc(c)}</button>`).join('')}</div>
   <div class="drugs">${ds.map(d=>{const m=mastery([{id:'drug:'+d.id}]);return `<a class="drug" href="#drug/${d.id}" style="text-decoration:none;color:inherit"><b>${esc(d.name)}</b><small>${esc(d.brand)} · ${esc(d.cat)}</small><small>${d.doses.length} dose entries</small><div class="bar"><i style="width:${m*100}%"></i></div></a>`}).join('')}</div>`;
@@ -839,8 +1239,10 @@ function vDrug(id){
   const d=DRUGS.find(x=>x.id===id);if(!d)return vPharm();
   const tbl=age=>{const rs=d.doses.filter(r=>r.age===age);if(!rs.length)return '';return `<div class="psec"><h3>${age==='A'?'Adult':'Pediatric'} indications &amp; doses <span class="badge">CFD · your dose doc</span></h3><div class="scroll"><table class="doses stack"><thead><tr><th>Indication</th><th>Dose</th><th>Repeat</th><th>Max</th><th>Notes</th></tr></thead><tbody>${rs.map(r=>`<tr><td data-l="For">${esc((r.form!==d.name&&r.form!=='Oxygen'?r.form+' — ':'')+r.ind)}</td><td class="d" data-l="Dose">${esc(r.dose)}</td><td data-l="Repeat">${esc(r.rep||'—')}</td><td data-l="Max">${esc(r.max||'—')}</td><td class="n" data-l="Notes">${esc(r.notes).replace(/‼️/g,'<span class="flag">⚠</span>')}</td></tr>`).join('')}</tbody></table></div></div>`};
   const list=(a)=>a.length?'<ul>'+a.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>':'<p class="note">Not stated by source.</p>';
-  return `<p><a href="#pharm">← Pharm Lab</a></p><div class="dhero"><div class="band" style="--c:var(--pharm)"><div><h1>${esc(d.name)}</h1><p>${esc(d.brand)} · ${esc(d.cat)}</p></div></div>
-  <div class="panel"><h3 style="font-size:18px;margin-bottom:10px">Drill ${esc(d.name)}</h3><div style="display:grid;gap:8px"><button class="btn go" style="--c:var(--pharm)" data-dd="${d.id}">${svg('quiz')}Full drug quiz</button><button class="btn" data-dc="${d.id}">${svg('cards')}Flashcards</button></div></div></div>
+  return `<p><a href="#pharm">← Drug Formulary</a></p><div><div class="band" style="--c:var(--pharm)"><div><h1>${esc(d.name)}</h1><p>${esc(d.brand)} · ${esc(d.cat)}</p></div></div>
+  </div>
+  <div style="margin-top:18px">${masteryHTML(drugCards(d))}</div><h2 class="sec">Study ${esc(d.name)}</h2>${modesHTML('d:'+d.id,{extra:`<button class="mode" data-dd="${d.id}" style="--c:var(--pharm)"><span class="mi">${svg('quiz')}</span><span><b>Full drug quiz</b><small>Class, mechanism, doses, contraindications</small></span><span></span></button>`})}
+  <h2 class="sec">Drug profile</h2>
   <div class="prof">
    <div class="psec"><h3>Class <span class="badge">StatPearls / FDA</span></h3><p>${esc(d.cls)}</p></div>
    <div class="psec"><h3>Mechanism of action <span class="badge">Your formulary doc</span></h3><p>${esc(d.moa)}</p></div>
@@ -867,7 +1269,8 @@ function vRapid(){
 }
 function vMe(){
   const known=Object.values(S.box).filter(b=>b>=2).length;const acc=S.stats.ans?Math.round(S.stats.right/S.stats.ans*100):0;
-  return `<div class="band" style="--c:var(--gold)"><div><h1>${RANKS[Math.min(levelOf(S.xp)-1,RANKS.length-1)]}</h1><p>Level ${levelOf(S.xp)} · ${S.xp.toLocaleString()} XP · ${syncState==='synced'?'Progress synced to your account':'Progress saved on this device'}</p></div><button class="btn" data-go="mute">${muted?'Sound off':'Sound on'}</button></div>
+  return `<div class="band" style="--c:var(--gold)"><div><h1>${RANKS[Math.min(levelOf(S.xp)-1,RANKS.length-1)]}</h1><p>Level ${levelOf(S.xp)} · ${S.xp.toLocaleString()} XP · ${window.PQCloud&&window.PQCloud.user?'Signed in · progress syncs to your account':syncState==='synced'?'Progress synced to your account':'Progress saved on this device'}</p></div><button class="btn" data-go="mute">${muted?'Sound off':'Sound on'}</button></div>
+  <div id="pqAccount"></div>
   <div class="calls" style="margin-top:16px">${[['Day streak',S.streak],['Best streak',S.best],['Cards known',known],['Answers',S.stats.ans],['Accuracy',acc+'%'],['Best combo',S.stats.comboBest],['Calls run',Object.keys(S.calls).length+'/'+CALLS.length],['Rapid best',S.stats.rapidBest]].map(([l,v])=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
   <h2 class="sec">Progress by section</h2><div class="plist">${SECS.map(s=>{const c=PROTOS.filter(p=>p.sec===s.id).flatMap(p=>p.cards);const m=mastery(c);return `<a class="prow" href="#sec/${s.id}" style="--c:var(--${s.id});text-decoration:none;color:inherit"><span class="age">${Math.round(m*100)}%</span><div><h3>${esc(s.name)}</h3><div class="meta">${c.filter(x=>boxOf(x.id)>=2).length}/${c.length} cards known<div class="bar mbar"><i style="width:${m*100}%"></i></div></div></div><span class="chev">›</span></a>`}).join('')}</div>
   <h2 class="sec">Badges <small>${Object.keys(S.badges).length}/${BADGES.length}</small></h2><div class="badges">${BADGES.map(([id,n,d,,ic])=>`<div class="bdg ${S.badges[id]?'on':''}"><div class="ic">${svg(ic)}</div><div><b>${esc(n)}</b><small>${esc(d)}</small></div></div>`).join('')}</div>
@@ -879,13 +1282,13 @@ function route(){
   const h=location.hash.slice(1)||'home';const [r,arg]=h.split('/');
   let html;
   if(!PROTOS.length){return}
-  const alias={arcade:'practice',rhythms:'practice',rapid:'practice'};const rr=alias[r]||r;
+  const alias={arcade:'home',rhythms:'home',rapid:'home',practice:'home',calls:'home',book:'home'};const rr=alias[r]||r;
   if(window.PQX&&PQX.views[rr])html=PQX.views[rr](arg);else if(rr==='book')html=vBook();else if(rr==='sec')html=vSection(arg);else if(rr==='p')html=vProto(arg);else if(rr==='pharm')html=vPharm();else if(rr==='drug')html=vDrug(arg);else if(rr==='calls')html=vCalls();else if(rr==='me')html=vMe();else html=vHome();
   $('#view').innerHTML=html;
-  const tab={drug:'pharm',sec:'book',p:'book'}[rr]||rr;
+  const tab={drug:'home',sec:'home',p:'home',pharm:'home'}[rr]||rr;
   document.querySelectorAll('nav.tabs a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.r===tab));
 }
-addEventListener('hashchange',()=>{route();scrollTo(0,0)});
+addEventListener('hashchange',()=>{termFilter='all';route();scrollTo(0,0)});
 
 /* quiz factories */
 const sampleCards=(cards,n)=>shuffle(cards).sort((a,b)=>boxOf(a.id)-boxOf(b.id)+(Math.random()-.5)*1.5).slice(0,n);
@@ -911,6 +1314,9 @@ $('#view').addEventListener('click',e=>{
   if(ds.dc){const d=DRUGS.find(x=>x.id===ds.dc);startFlash(d.name,'var(--pharm)',drugCards(d));return}
   if(ds.cat){pharmCat=ds.cat;route();return}
   if(ds.call){startCall(CALLS.find(c=>c.id===ds.call));return}
+  if(ds.st){studyStart(ds.st,ds.set);return}
+  if(ds.sord){const l=PROTOS.filter(p=>p.sec===ds.sord&&p.flow&&ageOK(p));if(window.PQX&&PQX.orderList)PQX.orderList(l);return}
+  if(ds.tfl){termFilter=ds.tfl;const y=scrollY;route();scrollTo(0,y);return}
   if(ds.go)quick(ds.go,t);
 });
 function quick(k,t){
@@ -950,3 +1356,4 @@ Promise.all(['protocols.json','pharm.json','scenarios.json'].map(f=>fetch('App/'
 }
 </script>
 <script src="App/games.js"></script>
+<script type="module" src="App/cloud.js"></script>

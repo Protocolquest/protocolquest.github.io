@@ -305,19 +305,61 @@ function startSwipe(cards){
 
 /* ---- Treatment Order ---- */
 function flowPool(){const all=PQ.PROTOS().filter(p=>p.flow&&p.flow.length);const f=all.filter(p=>(src==='all'||src==='pharm'||p.sec===src)&&(age==='all'||!p.age||p.age===age));return f.length?f:all}
+let oHard=false,oSec='all',oAge='all',oQ='';
+(function(){if(document.getElementById('pq-order-css'))return;const st=document.createElement('style');st.id='pq-order-css';st.textContent=`
+.otabs{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;margin-top:12px;scrollbar-width:none}.otabs::-webkit-scrollbar{display:none}
+.otab{flex:none;background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-weight:800;font-size:14px;color:var(--mute);min-height:36px}
+.otab.on{color:#0f1330;background:var(--c,var(--gold));border-color:var(--c,var(--gold))}
+.osearch{width:100%;margin-top:10px;background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;color:var(--ink);font:inherit;font-size:16px}
+.osearch:focus{outline:2px solid var(--gold);outline-offset:1px}
+.olist{display:grid;gap:8px;margin-top:12px}
+.orow{display:grid;grid-template-columns:4px minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:11px 14px 11px 0;overflow:hidden;min-height:52px}
+.orow:hover{border-color:var(--c)}.orow i{align-self:stretch;background:var(--c);border-radius:0 3px 3px 0}
+.orow b{font-size:15px;line-height:1.25;display:block}.orow small{display:block;color:var(--mute);font-size:12.5px;font-weight:600;margin-top:2px}
+.orow .ag{font-size:11px;font-weight:800;padding:3px 8px;border-radius:99px;background:#0b0f26;color:var(--c);white-space:nowrap}
+.ohead{font-size:13px;font-weight:800;color:var(--mute);letter-spacing:.04em;margin:14px 0 0}
+.oempty{color:var(--mute);padding:14px;text-align:center}
+.orow[hidden],.oempty[hidden]{display:none}
+`;document.head.appendChild(st)})();
 function orderMenu(){
   const G={type:'x'};PQ.setG(G);
-  PQ.openPlay(PQ.head(0,'#ffd23f')+`<div class="gut"><div class="stage"><div class="qcard" style="--c:#ffd23f"><div class="qtop"><span>Treatment Order</span><span>${flowPool().length} protocols</span></div><div class="qbody">
-  <div class="qq">Put the interventions in protocol order.</div><p class="qhint" style="font-size:15px">Tap steps to build your sequence, tap a placed step to pull it back, then check. 5 rounds per game.</p>
-  <div class="drills"><button class="drill" data-om="easy">Standard<small>Every step belongs</small></button><button class="drill" data-om="hard">Hard<small>One step doesn't belong. Leave it out.</small></button></div>
-  <p class="note" style="margin-top:12px">Order follows the flowchart in your book. Steps in the same B box often happen together, but you'll be graded on printed order.</p></div></div></div></div>`);
-  G.onClick=(e,t)=>{if(t.dataset.om)startOrder(t.dataset.om==='hard')};
+  const all=PQ.PROTOS().filter(p=>p.flow&&p.flow.length);
+  const secs=PQ.SECS.filter(s=>all.some(p=>p.sec===s.id));
+  const vis=()=>all.filter(p=>(oSec==='all'||p.sec===oSec)&&(oAge==='all'||!p.age||p.age===oAge));
+  const draw=()=>{
+    const list=vis();
+    const rows=list.map(p=>{const sec=PQ.SEC[p.sec];const nb=p.flow.length;return `<button class="orow" data-om="pick:${p.id}" data-q="${esc((p.name+' '+(sec?sec.name:'')+' '+(p.age==='P'?'peds pediatric':'adult')).toLowerCase())}" style="--c:var(--${p.sec})"><i></i><span><b>${esc(p.name)}</b><small>${esc(sec?sec.name:'')} · ${nb} situation${nb>1?'s':''} · p. ${p.p[0]}</small></span><span class="ag">${p.age==='P'?'Peds':p.age==='A'?'Adult':'All'}</span></button>`}).join('');
+    PQ.openPlay(PQ.head(0,'#ffd23f')+`<div class="gut"><div class="stage"><div class="qcard" style="--c:#ffd23f"><div class="qtop"><span>Treatment Order</span><span>${all.length} protocols</span></div><div class="qbody">
+    <div class="qq">Put the interventions in protocol order.</div><p class="qhint" style="font-size:15px">Pick any protocol below, or go random. Tap steps to build your sequence, tap a placed step to pull it back, then check.</p>
+    <div class="drills"><button class="drill" data-om="mode:easy" style="${oHard?'':'border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)'}">Standard${oHard?'':' ✓'}<small>Every step belongs</small></button><button class="drill" data-om="mode:hard" style="${oHard?'border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)':''}">Hard${oHard?' ✓':''}<small>One step doesn't belong. Leave it out.</small></button></div>
+    <button class="btn go" data-om="go:random" style="width:100%;margin-top:12px">Random 5 from ${oSec==='all'?'all sections':esc(PQ.SEC[oSec].name)}${oAge==='all'?'':oAge==='P'?' · Peds':' · Adult'} (${list.length})</button>
+    <div class="ohead">CHOOSE A PROTOCOL</div>
+    <div class="otabs"><button class="otab ${oSec==='all'?'on':''}" data-om="sec:all">All</button>${secs.map(s=>`<button class="otab ${oSec===s.id?'on':''}" data-om="sec:${s.id}" style="--c:var(--${s.id})">${esc(s.name)}</button>`).join('')}</div>
+    <div class="otabs" style="margin-top:0"><button class="otab ${oAge==='all'?'on':''}" data-om="age:all">Adult + Peds</button><button class="otab ${oAge==='A'?'on':''}" data-om="age:A">Adult</button><button class="otab ${oAge==='P'?'on':''}" data-om="age:P">Peds</button></div>
+    <input class="osearch" id="oq" type="search" placeholder="Search protocols…" autocomplete="off" value="${esc(oQ)}">
+    <div class="olist" id="olist">${rows||'<p class="oempty">Nothing here for that filter.</p>'}</div><p class="oempty" id="onone" hidden>No protocol matches that search.</p>
+    <p class="note" style="margin-top:12px">Order follows the flowchart or procedure in your book. Steps in the same box often happen together, but you're graded on printed order.</p></div></div></div></div>`);
+    const q=document.getElementById('oq');
+    const filt=()=>{oQ=q.value;const t=oQ.trim().toLowerCase().split(/\s+/).filter(Boolean);let n=0;document.querySelectorAll('#olist .orow').forEach(r=>{const ok=t.every(w=>r.dataset.q.includes(w));r.hidden=!ok;if(ok)n++});const nn=document.getElementById('onone');if(nn)nn.hidden=!!n||!list.length};
+    q.addEventListener('input',filt);filt();
+  };
+  G.onClick=(e,t)=>{const v=t.dataset.om;if(!v)return;const [k,x]=v.split(/:(.*)/);
+    if(k==='mode'){oHard=x==='hard';draw();return}
+    if(k==='sec'){oSec=x;draw();return}
+    if(k==='age'){oAge=x;draw();return}
+    if(k==='go'){const l=vis();if(!l.length)return PQ.toast('list','Nothing to pick from that filter');return startOrder(oHard,null,l)}
+    if(k==='pick'){const p=all.find(y=>y.id===x);if(p)startOrder(oHard,p)}
+  };
+  draw();
 }
-function startOrder(hard,only){
-  const pool=only?[only]:flowPool();const G={type:'x',hard,round:0,rounds:only?3:5,score:0,max:0,perfect:0};PQ.setG(G);
+function startOrder(hard,only,list){
   const strip=s=>s.filter(x=>!/^transport$/i.test(x.t.trim()));
+  const usable=p=>{const ok=p.flow.filter(f=>strip(f.steps).length>=3);return ok.length?ok:p.flow};
+  const pool=only?[only]:(list&&list.length?list:flowPool());
+  const order=only?shuffle(usable(only).slice()):null;
+  const G={type:'x',hard,round:0,rounds:only?Math.max(order.length,1):5,score:0,max:0,perfect:0};PQ.setG(G);
   function newRound(){
-    const p=pick(pool);const b=pick(p.flow.filter(f=>strip(f.steps).length>=3)||p.flow);
+    const p=only||pick(pool);const b=only?order[G.round%order.length]:pick(usable(p));
     let steps=strip(b.steps).slice(0,16);
     let extra=null;
     if(hard){const others=PQ.PROTOS().filter(x=>x.flow&&x!==p).flatMap(x=>x.flow.flatMap(f=>f.steps)).filter(x=>!/^transport$/i.test(x.t)&&!steps.some(s=>s.t===x.t)&&x.lvl!=='D'&&!/monitor|IV\/IO|oxygen|12-lead|glucose/i.test(x.t));extra=pick(others)}
@@ -340,7 +382,7 @@ function startOrder(hard,only){
       <h3 style="font-size:14px;color:var(--mute);margin:16px 0 6px">YOUR SEQUENCE</h3><div class="seqlist" style="margin-top:0">${placedHTML}</div>
       ${left.length?`<h3 style="font-size:14px;color:var(--mute);margin:16px 0 6px">${c.checked?'LEFT OUT':'TAP TO PLACE'}</h3><div class="seqlist" style="margin-top:0">${poolHTML}</div>`:''}
       ${res}</div></div>
-      <div class="pfoot">${c.checked?`<button class="btn go" data-oa="next">${G.round+1<G.rounds?'Next protocol':'See results'}</button>`:`<button class="btn go" data-oa="check" ${c.placed.length>=need?'':'disabled style="opacity:.5"'}>Check order</button>`}</div></div></div>`);
+      <div class="pfoot">${c.checked?`<button class="btn go" data-oa="next">${G.round+1<G.rounds?(only?'Next situation':'Next protocol'):'See results'}</button>`:`<button class="btn go" data-oa="check" ${c.placed.length>=need?'':'disabled style="opacity:.5"'}>Check order</button>`}</div></div></div>`);
   }
   function check(e){
     const c=G.cur;c.checked=true;
@@ -355,11 +397,12 @@ function startOrder(hard,only){
     if(t.dataset.pl!=null&&!c.checked){const it=c.items[+t.dataset.pl];if(c.placed.length<c.steps.length+(hard?1:0)){c.placed.push(it);PQ.beep(520,.03);draw()}return}
     if(t.dataset.un!=null&&!c.checked){c.placed.splice(+t.dataset.un,1);draw();return}
     if(t.dataset.oa==='check'&&c.placed.length>=c.steps.length)return check(e);
-    if(t.dataset.oa==='next'){G.round++;if(G.round>=G.rounds){const pct=Math.round(G.score/G.max*100);const st=PQ.S();st.arcade=st.arcade||{};const k='order_'+src;const nb=st.arcade[k]==null||pct>st.arcade[k];if(nb)st.arcade[k]=pct;PQ.save();return PQ.finishCustom('Treatment Order',pct+'%',nb,G.perfect*15,()=>startOrder(hard,only),'#ffd23f')}newRound()}
+    if(t.dataset.oa==='next'){G.round++;if(G.round>=G.rounds){const pct=Math.round(G.score/G.max*100);const st=PQ.S();st.arcade=st.arcade||{};const k=only?'order_p_'+only.id:'order_'+src;const nb=st.arcade[k]==null||pct>st.arcade[k];if(nb)st.arcade[k]=pct;PQ.save();return PQ.finishCustom(only?'Treatment Order · '+only.name:'Treatment Order',pct+'%',nb,G.perfect*15,()=>startOrder(hard,only,list),'#ffd23f')}newRound()}
   };
   newRound();
 }
 X.orderFor=p=>startOrder(false,p);
+X.orderList=l=>startOrder(false,null,l);X.startMatch=startMatch;X.startAst=startAst;X.startSwipe=startSwipe;
 
 /* ---- Destination Chart fill-in ---- */
 const SYM=['','√','√2','✗'];

@@ -129,6 +129,8 @@ input.txt:focus{border-color:var(--xp)}
       <p class="mute" id="modeDesc" style="margin:10px 0 0"></p>
       <div class="lbl">Questions</div>
       <div class="seg" id="segCount"></div>
+      <div id="cntCustom" style="margin-top:10px;display:none;align-items:center;gap:10px;flex-wrap:wrap"><input id="cntIn" type="number" inputmode="numeric" min="1" step="1" style="width:110px;background:#0b0f26;border:2px solid var(--line);border-radius:12px;padding:10px 12px;color:inherit;font:inherit;font-weight:700;font-size:16px"><span class="mute" id="cntMax"></span></div>
+      <p class="mute" id="cntDesc" style="margin:10px 0 0"></p>
       <div class="lbl">Time per question</div>
       <div class="seg" id="segTime"></div>
     </div>
@@ -282,26 +284,31 @@ function joinNet(code,h){let done=false;const fail=m=>{if(done)return;done=true;
 
 /* =================== HOST =================== */
 const G={code:null,net:null,players:new Map(),cfg:{mode:'pick',count:10,time:20,boxes:new Set(ORDER)},qs:[],qi:-1,phase:'setup',t0:0,raf:0,timeout:0};
-const COUNTS=[5,10,15,20],TIMES=[10,20,30,45];
+const COUNTS=[5,10,15,20,'custom','all'],TIMES=[10,20,30,45];
+const poolN=()=>{const seen=new Set();[...G.cfg.boxes].forEach(b=>inBox(b).forEach(s=>seen.add(s.n)));return seen.size};
+const qTotal=()=>{const n=poolN();return G.cfg.count==='all'?n:Math.min(G.cfg.count==='custom'?(G.cfg.custom||1):G.cfg.count,n)};
 function segs(id,list,key,lab){const el=$(id);el.innerHTML=list.map(v=>`<button data-v="${v}">${lab(v)}</button>`).join('');
   const set=()=>[...el.children].forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.v===String(G.cfg[key]))));set();
-  [...el.children].forEach(x=>x.onclick=()=>{G.cfg[key]=key==='mode'?x.dataset.v:+x.dataset.v;set();setupInfo()})}
+  [...el.children].forEach(x=>x.onclick=()=>{const v=x.dataset.v;G.cfg[key]=key==='mode'||v==='custom'||v==='all'?v:+v;set();setupInfo();if(v==='custom'){const i=$('cntIn');i.focus();i.select()}})}
 function setupInfo(){$('modeDesc').textContent=MODES[G.cfg.mode].d;
   [...$('boxes').children].forEach(x=>x.setAttribute('aria-pressed',String(G.cfg.boxes.has(x.dataset.b))));
   const n=[...G.cfg.boxes].reduce((a,b)=>a+inBox(b).length,0);
+  const pn=poolN(),c=G.cfg.count;$('cntCustom').style.display=c==='custom'?'flex':'none';$('cntMax').textContent=`of ${pn} streets`;$('cntIn').max=pn||1;
+  $('cntDesc').textContent=c==='all'?(G.cfg.boxes.size===1?`Finish the whole ${[...G.cfg.boxes][0]} map: all ${pn} streets.`:`Every street in the ${G.cfg.boxes.size} picked boxes (${pn}), one map at a time.`):c==='custom'?`${qTotal()} questions`:(c>pn&&pn?`Only ${pn} streets in these boxes, so ${pn} questions.`:'');
   $('poolInfo').textContent=G.cfg.boxes.size?`${G.cfg.boxes.size} box${G.cfg.boxes.size>1?'es':''} · ${n} streets in the red boxes`:'Pick at least one box';$('setErr').textContent=''}
 function hostSetup(){role='host';show('hSetup');
-  segs('segMode',Object.keys(MODES),'mode',v=>MODES[v].t);segs('segCount',COUNTS,'count',v=>v);segs('segTime',TIMES,'time',v=>v+'s');
+  segs('segMode',Object.keys(MODES),'mode',v=>MODES[v].t);segs('segCount',COUNTS,'count',v=>v==='custom'?'Custom':v==='all'?'All streets':v);
+  G.cfg.custom=G.cfg.custom||25;const ci=$('cntIn');ci.value=G.cfg.custom;ci.oninput=()=>{const v=Math.max(1,Math.floor(+ci.value||0));G.cfg.custom=v;$('cntDesc').textContent=`${qTotal()} questions`};segs('segTime',TIMES,'time',v=>v+'s');
   $('boxes').innerHTML=ORDER.map(b=>`<button data-b="${b}">${b}</button>`).join('');
   [...$('boxes').children].forEach(x=>x.onclick=()=>{const b=x.dataset.b;G.cfg.boxes.has(b)?G.cfg.boxes.delete(b):G.cfg.boxes.add(b);setupInfo()});
   $('bxAll').onclick=()=>{G.cfg.boxes=new Set(ORDER);setupInfo()};$('bxNone').onclick=()=>{G.cfg.boxes=new Set();setupInfo()};setupInfo()}
-$('toLobby').onclick=()=>{if(!G.cfg.boxes.size){$('setErr').textContent='Pick at least one box.';return}openRoom()};
+$('toLobby').onclick=()=>{if(!G.cfg.boxes.size){$('setErr').textContent='Pick at least one box.';return}if(G.cfg.count==='custom'&&!(G.cfg.custom>=1)){$('setErr').textContent='Enter how many questions.';return}openRoom()};
 $('lbBack').onclick=()=>{G.phase='setup';show('hSetup');setupInfo()};
 
 const CODECH='ABCDEFGHJKLMNPQRSTUVWXYZ';
 const newCode=()=>Array.from({length:4},()=>CODECH[Math.floor(Math.random()*CODECH.length)]).join('');
 async function openRoom(){G.phase='lobby';show('hLobby');keepAwake();
-  $('lbMode').textContent=`${MODES[G.cfg.mode].t} · ${G.cfg.count} questions · ${G.cfg.time}s`;renderLobby();
+  $('lbMode').textContent=`${MODES[G.cfg.mode].t} · ${G.cfg.count==='all'?'All '+qTotal()+' streets':qTotal()+' questions'} · ${G.cfg.time}s`;renderLobby();
   if(G.net)return;$('netErr').textContent='Opening room…';
   try{await loadPeer()}catch(e){$('netErr').textContent=e.message;return}
   const tryCode=(n)=>{const code=newCode();
@@ -342,7 +349,8 @@ function boxChoices(b,s){const right=new Set(ORDER.filter(x=>BX[x].s.some(t=>t.b
 function buildQs(){const pool=[];[...G.cfg.boxes].forEach(b=>inBox(b).forEach(s=>pool.push({b,s})));
   const seen=new Set(),uniq=shuffle(pool).filter(x=>{const k=x.s.n;if(seen.has(k))return false;seen.add(k);return true});
   const kinds=['pick','type','which','tap'];
-  return uniq.slice(0,G.cfg.count).map((x,i)=>{const kind=G.cfg.mode==='mix'?kinds[i%4]:G.cfg.mode;const q={...x,kind};
+  if(G.cfg.count==='all'){const ord=[...G.cfg.boxes].sort((a,b)=>ORDER.indexOf(a)-ORDER.indexOf(b));uniq.sort((a,b)=>ord.indexOf(a.b)-ord.indexOf(b.b))}
+  return uniq.slice(0,qTotal()).map((x,i)=>{const kind=G.cfg.mode==='mix'?kinds[i%4]:G.cfg.mode;const q={...x,kind};
     if(kind==='pick')q.ch=nameChoices(x.b,x.s);
     if(kind==='which'){const r=boxChoices(x.b,x.s);q.ch=r.ch;q.right=r.right}
     return q})}
@@ -487,5 +495,6 @@ function showEnd(m){cancelAnimationFrame(PL.raf);$('pScore').textContent=m.score
 $('goHost').onclick=hostSetup;$('goJoin').onclick=playerJoin;
 if(Q.has('join'))playerJoin();else if(Q.has('host'))hostSetup();else show('sStart');
 </script>
+<script type="module" src="../App/cloud.js"></script>
 </body>
 </html>
