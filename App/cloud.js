@@ -3,9 +3,9 @@
    The crew leaderboard lives in board/{uid}: name, crew, level, XP, streak only.
    Works by syncing the app's own localStorage keys, so every page (Protocols,
    Streets, page games) keeps working offline exactly as before. */
-import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import { initializeApp, getApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
-  updateProfile, sendPasswordResetEmail, signOut, GoogleAuthProvider, signInWithPopup, signInWithRedirect }
+  updateProfile, sendPasswordResetEmail, sendEmailVerification, signOut, GoogleAuthProvider, signInWithPopup, signInWithRedirect }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, collection, query, where, orderBy, limit, getDocs }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
@@ -18,9 +18,14 @@ const firebaseConfig = {
   messagingSenderId: "116793203456",
   appId: "1:116793203456:web:f07398ac8ff7d3a2c571e5"
 };
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getFirestore(app);
+/* Each account on this device gets its own Firebase app instance, so several people can stay
+   signed in on one shared device; the 4-digit code (lock.js) picks whose account is open. */
+const ACC = window.PQAcct;
+const appFor = name => { try { return getApp(name) } catch (e) { return initializeApp(firebaseConfig, name) } };
+const activeAcct = ACC && ACC.active() ? ACC.find(ACC.active()) : null;
+let app = appFor(activeAcct && activeAcct.app ? activeAcct.app : '[DEFAULT]');
+let auth = getAuth(app);
+let db = getFirestore(app);
 
 /* localStorage keys that make up one person's progress */
 const KEYS = ['pq.state', 'fbq_v1', 'pg.best', 'hz.state', 'pq.age', 'pq.mute', 'pq.profile', 'fbs_crew_name'];
@@ -60,14 +65,16 @@ const PQ_RANKS = ['Probie','EMT','EMT-B Pro','AEMT','Paramedic','Senior Medic','
 const levelOf = xp => { let n = 0; while (xp >= 50 * (n + 1) * (n + 2)) n++; return n + 1 };
 const dayStr = off => { const d = new Date(); d.setDate(d.getDate() + off); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') };
 function profile() { try { return JSON.parse(rawGet('pq.profile') || '{}') } catch (e) { return {} } }
-const crewKey = c => String(c || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+/* crews are station + shift, picked from a list so everyone on the same shift lands on the same board */
+const STATIONS = ['1', '2'], SHIFTS = ['A', 'B', 'C'];
+const crewOf = p => p.station && p.shift ? { crew: 'Station ' + p.station + ' · ' + p.shift + ' shift', key: 's' + p.station + '-' + p.shift.toLowerCase() } : { crew: '', key: '' };
 
 async function push() {
   if (!user || busy) return;
   busy = true; pending = false;
   try {
     const now = Date.now();
-    await setDoc(doc(db, 'users', user.uid), { data: snapshotLocal(), updatedAt: now });
+    await setDoc(doc(db, 'users', user.uid), { data: snapshotLocal(), updatedAt: now }, { merge: true });
     const m = getMeta(); m.uid = user.uid; m.synced = now; if (!m.t || m.t > now) m.t = now; putMeta(m);
     await pushBoard();
     status = 'synced';
@@ -81,20 +88,23 @@ async function pushBoard() {
   const live = s.last === dayStr(0) || s.last === dayStr(-1);
   await setDoc(doc(db, 'board', user.uid), {
     name: String(p.name || user.displayName || 'Medic').slice(0, 30),
-    crew: String(p.crew || '').slice(0, 30), crewKey: crewKey(p.crew),
+    crew: crewOf(p).crew, crewKey: crewOf(p).key,
     xp, level: levelOf(xp), streak: live ? (s.streak || 0) : 0, updatedAt: Date.now()
   });
 }
 
+let fresh = null;   // 'in' | 'up' | 'forgot' when the person just signed in on the code screen
+try { fresh = sessionStorage.getItem('pq.fresh'); sessionStorage.removeItem('pq.fresh') } catch (e) {}
 async function onSignedIn(u) {
   const m = getMeta();
-  if (m.uid && m.uid !== u.uid) { clearLocal(); m.t = 0 }   // someone else's progress was on this device
+  if (m.uid && m.uid !== u.uid) { clearLocal(); m.t = 0 }   // safety: never mix two people's progress
   status = 'syncing'; emit();
   try {
     const snap = await getDoc(doc(db, 'users', u.uid));
     if (snap.exists()) {
       const r = snap.data();
       const localNewer = m.uid === u.uid && (m.t || 0) > (r.updatedAt || 0);
+      lockAuth(u, r.pin || null);
       if (localNewer) { m.uid = u.uid; putMeta(m); await push(); return }
       const changed = JSON.stringify(snapshotLocal()) !== JSON.stringify(r.data || {});
       applyRemote(r.data || {});
@@ -105,17 +115,56 @@ async function onSignedIn(u) {
     } else {
       m.uid = u.uid; putMeta(m);                       // first sign-in: keep what's on this device
       if (!profile().name && u.displayName) setProfile({ name: u.displayName });
+      lockAuth(u, null);
       await push();
     }
-  } catch (e) { status = 'error'; m.uid = u.uid; putMeta(m); emit() }
+  } catch (e) { status = 'error'; m.uid = u.uid; putMeta(m); emit(); lockAuth(u, undefined) }
 }
 
+function nameOf(u) { return profile().name || (u && u.displayName) || '' }
+function lockAuth(u, pin) {
+  const L = window.PQLock; if (!L) return;
+  if (!u) return L.onAuth(null);
+  L.onAuth({ uid: u.uid, name: nameOf(u) }, pin || null, fresh);
+  fresh = null;
+}
 onAuthStateChanged(auth, u => {
   const was = user; user = u;
-  if (u) onSignedIn(u);
-  else { status = 'local'; if (was) { clearLocal(); putMeta({}); location.reload() } }
+  if (u) { if (ACC) { ACC.upsert({ uid: u.uid, app: app.name }); if (!ACC.active()) ACC.setActive(u.uid) } onSignedIn(u) }
+  else {
+    status = 'local';
+    if (ACC && ACC.active() && activeAcct) { ACC.remove(ACC.active()); ACC.setActive(null); clearLocal(); putMeta({}) }  // signed out, or the session expired
+    if (was) { try { sessionStorage.removeItem('pq.unlocked') } catch (e) {} location.reload(); return }
+    lockAuth(null);
+  }
   emit();
 });
+/* sign in or create an account from the code screen, in a fresh app slot so other people on this
+   device stay signed in */
+async function login(kind, v, forgot) {
+  let cred;
+  if (kind === 'google') { kind = 'in' }
+  const slot = 'pq-' + Math.random().toString(36).slice(2, 10);
+  const a2 = getAuth(appFor(slot));
+  if (v === undefined) {
+    const pr = new GoogleAuthProvider();
+    cred = await signInWithPopup(a2, pr);
+  } else if (kind === 'up') {
+    cred = await createUserWithEmailAndPassword(a2, v.email, v.pw);
+    await updateProfile(cred.user, { displayName: v.name });
+    try { await sendEmailVerification(cred.user) } catch (e) {}
+  } else cred = await signInWithEmailAndPassword(a2, v.email, v.pw);
+  const u = cred.user;
+  const hadActive = ACC && ACC.active();
+  if (ACC) {
+    if (hadActive && hadActive !== u.uid) { ACC.stashActive(); ACC.restore(u.uid) }   // park the last person's progress
+    ACC.upsert({ uid: u.uid, app: slot, name: (v && v.name) || u.displayName || '' });
+    ACC.setActive(u.uid);
+  }
+  if (kind === 'up' && v && v.name) rawSet.call(ls, 'pq.profile', JSON.stringify(Object.assign(profile(), { name: v.name }, v.station ? { station: v.station } : {}, v.shift ? { shift: v.shift } : {})));
+  try { sessionStorage.setItem('pq.fresh', forgot ? 'forgot' : kind) } catch (e) {}
+  location.reload();
+}
 
 function setProfile(p) { const cur = profile(); rawSet.call(ls, 'pq.profile', JSON.stringify(Object.assign(cur, p))); const m = getMeta(); m.t = Date.now(); putMeta(m); schedule(300) }
 
@@ -140,6 +189,7 @@ const css = `
 .pqa{background:var(--panel,#1a2050);border:1px solid var(--line,#2e3778);border-radius:20px;padding:18px;margin-top:16px}
 .pqa h3{margin:0 0 4px;font-size:19px;font-weight:900}.pqa p{margin:4px 0;color:var(--mute,#a6addb);font-weight:700;font-size:14.5px}
 .pqa .f{display:grid;gap:10px;margin-top:12px}
+.pqa select{padding:13px 10px;border-radius:14px;border:2px solid var(--line,#2e3778);background:var(--bg2,#141a3e);color:inherit;font:inherit;font-weight:800;font-size:16px}
 .pqa input{width:100%;padding:13px 14px;border-radius:14px;border:2px solid var(--line,#2e3778);background:var(--bg2,#141a3e);color:inherit;font:inherit;font-weight:800;font-size:16px}
 .pqa input:focus{outline:none;border-color:var(--c,#4da3ff)}
 .pqa .r{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
@@ -176,21 +226,28 @@ function accountHTML() {
   const st = { synced: ['#3ddc84', 'Synced'], syncing: ['#ffd23f', 'Syncing…'], error: ['#ff5a6a', 'Saved on this device — will sync when back online'], local: ['#a6addb', 'Saved on this device'] }[status] || ['#a6addb', ''];
   return `<div class="pqa"><h3>${esc(p.name || user.displayName || 'Your account')}</h3>
    <p><span class="dot" style="background:${st[0]}"></span>${st[1]} · ${esc(user.email || '')}</p>
-   <form class="f" data-pqa="prof"><input name="name" placeholder="Display name" maxlength="30" value="${esc(p.name || user.displayName || '')}"><input name="crew" placeholder="Crew (e.g. Medic 354 B-shift) — same name = same leaderboard" maxlength="30" value="${esc(p.crew || '')}">
-   <div class="r"><button class="go">Save</button><button type="button" data-pqa-out>Sign out</button></div></form>
-   ${note ? `<div class="${note.ok ? 'ok' : 'err'}">${esc(note.t)}</div>` : ''}</div>
-   <div class="pqa"><h3>Leaderboard</h3><p>Only names, crew, level, XP and streak are shared. Your progress details stay private.</p>
-   <div class="pqt"><button data-pqa-tab="crew" class="${boardTab === 'crew' ? 'on' : ''}">My crew</button><button data-pqa-tab="all" class="${boardTab === 'all' ? 'on' : ''}">Everyone</button></div>
+   <form class="f" data-pqa="prof"><input name="name" placeholder="Display name" maxlength="30" value="${esc(p.name || user.displayName || '')}"><div class="r" style="margin-top:0"><select name="station" style="flex:1">${['<option value="">Station…</option>', ...STATIONS.map(x => `<option value="${x}" ${p.station === x ? 'selected' : ''}>Station ${x}</option>`)].join('')}</select>
+   <select name="shift" style="flex:1">${['<option value="">Shift…</option>', ...SHIFTS.map(x => `<option value="${x}" ${p.shift === x ? 'selected' : ''}>${x} shift</option>`)].join('')}</select></div>
+   <div class="r"><button class="go">Save</button><button type="button" data-pqa-code>Change my 4-digit code</button></div></form>
+   ${user.emailVerified || (user.providerData || []).some(x => x.providerId === 'google.com') ? '<p>✓ Email verified</p>' : '<p>Your email isn\'t verified yet. Check your inbox for the link, so you can always reset your password.</p><div class="r"><button type="button" data-pqa-verify>Send the link again</button></div>'}
+   ${note ? `<div class="${note.ok ? 'ok' : 'err'}">${esc(note.t)}</div>` : ''}
+   <div class="r"><button type="button" data-pqa-out>Sign out of this device</button></div>
+   <p>Signing out only removes your account from this device. Your progress stays saved in your account.</p>
+</div>
+   <div class="pqa"><h3>Leaderboard</h3><p>Only names, station and shift, level, XP and streak are shared. Your progress details stay private.</p>
+   <div class="pqt"><button data-pqa-tab="crew" class="${boardTab === 'crew' ? 'on' : ''}">My shift</button><button data-pqa-tab="station" class="${boardTab === 'station' ? 'on' : ''}">My station</button><button data-pqa-tab="all" class="${boardTab === 'all' ? 'on' : ''}">Everyone</button></div>
    <div class="pqb" id="pqBoard"><p>Loading…</p></div></div>`;
 }
 async function loadBoard() {
   const el = document.getElementById('pqBoard'); if (!el || !user) return;
   try {
     let rows;
-    if (boardTab === 'crew') {
-      const k = crewKey(profile().crew);
-      if (!k) { el.innerHTML = '<p>Add your crew name above to see your crew\'s board.</p>'; return }
-      rows = (await getDocs(query(collection(db, 'board'), where('crewKey', '==', k), limit(100)))).docs;
+    const pr = profile();
+    if (boardTab === 'crew' || boardTab === 'station') {
+      if (!pr.station || (boardTab === 'crew' && !pr.shift)) { el.innerHTML = '<p>Pick your station and shift above to see your board.</p>'; return }
+      const q = boardTab === 'crew' ? where('crewKey', '==', crewOf(pr).key) : null;
+      rows = (await getDocs(q ? query(collection(db, 'board'), q, limit(100))
+        : query(collection(db, 'board'), where('crewKey', '>=', 's' + pr.station + '-'), where('crewKey', '<=', 's' + pr.station + '-~'), limit(200)))).docs;
     } else rows = (await getDocs(query(collection(db, 'board'), orderBy('xp', 'desc'), limit(50)))).docs;
     const list = rows.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => b.xp - a.xp);
     el.innerHTML = list.length ? list.map((r, i) => `<div class="row ${r.id === user.uid ? 'me' : ''}"><span class="rk">${i + 1}</span><span>${esc(r.name)}<small>${esc(PQ_RANKS[Math.min(r.level - 1, PQ_RANKS.length - 1)])} · Lv ${r.level}${boardTab === 'all' && r.crew ? ' · ' + esc(r.crew) : ''}</small></span><span>${(r.xp || 0).toLocaleString()} XP<small>🔥 ${r.streak || 0}</small></span></div>`).join('') : '<p>No one here yet.</p>';
@@ -206,7 +263,7 @@ document.addEventListener('submit', async e => {
     if (f.dataset.pqa === 'in') await signInWithEmailAndPassword(auth, v.email.trim(), v.pw);
     else if (f.dataset.pqa === 'up') { const c = await createUserWithEmailAndPassword(auth, v.email.trim(), v.pw); await updateProfile(c.user, { displayName: v.name.trim() }); setProfile({ name: v.name.trim() }) }
     else if (f.dataset.pqa === 'reset') { await sendPasswordResetEmail(auth, v.email.trim()); note = { ok: 1, t: 'Check your email for the reset link.' }; mode = 'in' }
-    else if (f.dataset.pqa === 'prof') { setProfile({ name: (v.name || '').trim(), crew: (v.crew || '').trim() }); note = { ok: 1, t: 'Saved.' } }
+    else if (f.dataset.pqa === 'prof') { setProfile({ name: (v.name || '').trim(), station: v.station || '', shift: v.shift || '' }); note = { ok: 1, t: 'Saved.' } }
   } catch (err) { note = { t: msg(err) } }
   render();
 });
@@ -214,7 +271,9 @@ document.addEventListener('click', async e => {
   const t = e.target;
   const m = t.closest('[data-pqa-mode]'); if (m) { mode = m.dataset.pqaMode; note = null; render(); return }
   const tb = t.closest('[data-pqa-tab]'); if (tb) { boardTab = tb.dataset.pqaTab; render(); return }
-  if (t.closest('[data-pqa-out]')) { await push().catch(() => {}); await signOut(auth); return }
+  if (t.closest('[data-pqa-verify]')) { try { await sendEmailVerification(user); note = { ok: 1, t: 'Sent. Check your inbox (and spam).' } } catch (err) { note = { t: msg(err) } } render(); return }
+  if (t.closest('[data-pqa-code]')) { if (window.PQLock) window.PQLock.changeCode(); return }
+  if (t.closest('[data-pqa-out]')) { await push().catch(() => {}); await signOut(auth); return }   // onAuthStateChanged removes it from this device
   if (t.closest('[data-pqa-google]')) {
     const pr = new GoogleAuthProvider(); note = null;
     try { await signInWithPopup(auth, pr) }
@@ -225,6 +284,12 @@ document.addEventListener('click', async e => {
 
 window.PQCloud = {
   mount(el) { addCss(); mounted = el; render() },
+  displayName() { return nameOf(user) },
+  login: (kind, v, forgot) => login(kind, kind === 'google' ? undefined : v, forgot),
+  resetPassword: email => sendPasswordResetEmail(auth, email),
+  signOut: () => signOut(auth),
+  savePin: pin => user ? setDoc(doc(db, 'users', user.uid), { pin }, { merge: true }) : Promise.reject(new Error('signed out')),
+  errorText: e => msg(e),
   get user() { return user }, get status() { return status },
   onChange(f) { listeners.add(f); return () => listeners.delete(f) },
   push

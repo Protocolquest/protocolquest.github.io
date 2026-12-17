@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script src="../App/lock.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Streets · Protocol Quest</title>
@@ -250,7 +251,7 @@ const pqBlank=()=>({v:1,recent:[],xp:0,streak:0,best:0,last:'',days:{},box:{},se
 function pqGet(){try{const r=localStorage.getItem(PQK);return r?Object.assign(pqBlank(),JSON.parse(r)):pqBlank()}catch(e){return pqBlank()}}
 function pqAdd(n){n=Math.round(n);if(n<=0)return;const p=pqGet(),t=dkey(0);p.xp+=n;p.days[t]=(p.days[t]||0)+n;
   if(p.last!==t){p.streak=p.last===dkey(-1)?p.streak+1:1;p.last=t;p.best=Math.max(p.best,p.streak)}
-  const ks=Object.keys(p.days).sort();while(ks.length>60)delete p.days[ks.shift()];
+  const ks=Object.keys(p.days).sort();while(ks.length>400)delete p.days[ks.shift()];
   p.stats=p.stats||{};p.stats.streetXP=(p.stats.streetXP||0)+n;p.updatedAt=Date.now();try{localStorage.setItem(PQK,JSON.stringify(p))}catch(e){}}
 function pqInfo(){const p=pqGet(),lv=levelOf(p.xp),lo=lvXP(lv-1),hi=lvXP(lv);
   return{xp:p.xp,lv,cur:p.xp-lo,need:hi-lo,title:PQR[Math.min(lv-1,PQR.length-1)],streak:(p.last===dkey(0)||p.last===dkey(-1))?p.streak:0}}

@@ -1,6 +1,7 @@
 <!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta charset="utf-8">
+<script src="App/lock.js"></script>
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><title>Protocol Quest</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -13,7 +14,7 @@
    TYPE Rubik 900 display + Rubik 400/600 text
    LAYOUT laptop: hero stats band, section tiles in a 3-col grid; play screens centred 760px. Phone: stacked, sticky stat bar */
 :root{color-scheme:dark;--bg:#0f1330;--bg2:#141a3e;--panel:#1a2050;--panel2:#232a63;--line:#2e3778;--ink:#f3f5ff;--mute:#a6addb;--gold:#ffd23f;--ok:#3ddc84;--bad:#ff5a6a;--xp:#7cf3ff;
---card:#4da3ff;--med:#3ddc84;--resp:#ff9f1c;--ob:#b980ff;--trau:#ff5252;--app:#5ce1e6;--pol:#c0c6e0;--proc:#ffd23f;--pharm:#ff6bd6;--calls:#ffd23f}
+--card:#4da3ff;--med:#3ddc84;--resp:#ff9f1c;--ob:#b980ff;--trau:#ff5252;--app:#5ce1e6;--pol:#c0c6e0;--proc:#ffd23f;--pharm:#ff6bd6;--rx:#ff8fa3;--calls:#ffd23f}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:auto}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;background-image:radial-gradient(1200px 600px at 85% -10%,#2a1f6b 0,transparent 60%),radial-gradient(900px 500px at -10% 10%,#0f3a5c 0,transparent 55%);background-attachment:fixed;min-height:100svh}
@@ -176,6 +177,23 @@ a.qbtn{color:#0f1330}
 .chipsrow{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
 .fchip{padding:8px 14px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-weight:700;font-size:14px;color:var(--mute)}
 .fchip[aria-pressed=true]{background:var(--pharm);color:#0f1330;border-color:transparent}
+.heat{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:16px}
+.hmon{display:grid;grid-template-columns:repeat(30,1fr);gap:3px;font-size:11px;font-weight:800;color:var(--mute);margin-bottom:4px;min-height:14px}
+.hmon span{white-space:nowrap;overflow:visible}
+.hgrid{display:grid;grid-template-columns:repeat(30,1fr);gap:3px}
+.hcol{display:grid;grid-template-rows:repeat(7,1fr);gap:3px}
+.hgrid button,.hgrid i,.hkey i{display:block;aspect-ratio:1;border-radius:3px;padding:0;border:0;background:#0b0f26;min-width:0}
+.hkey i{width:12px;height:12px}
+.hgrid i.hx{background:transparent}
+.h1{background:#5a4a14!important}.h2{background:#9c7a12!important}.h3{background:#d9a514!important}.h4{background:#ffd23f!important}
+.hgrid .ht{outline:2px solid var(--xp);outline-offset:1px}.hgrid .hs{outline:2px solid #fff;outline-offset:1px}
+.hfoot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px;color:var(--mute);font-weight:700;font-size:13.5px}
+.hfoot b{color:var(--ink)}.hkey{display:flex;gap:4px;align-items:center}
+.hstats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.hstats div{background:var(--bg2,#141a3e);border-radius:12px;padding:10px;text-align:center}.hstats b{display:block;font-size:20px;font-weight:900}.hstats span{font-size:12px;color:var(--mute);font-weight:700}
+@media(max-width:520px){.hstats{grid-template-columns:repeat(2,1fr)}}
+.xinfo{margin-top:10px;border:1.5px dashed #7cf3ff66;background:#0e2a3a;border-radius:14px;padding:11px 14px}
+.xinfo .xh{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}.xinfo b{color:#7cf3ff}.xinfo span{font-size:12px;font-weight:800;color:var(--mute);background:#0b0f26;border-radius:99px;padding:2px 9px}.xinfo p{margin:6px 0 0}
 .drugs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:12px}
 .drug{text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 16px;display:flex;flex-direction:column;gap:4px;min-height:112px;transition:transform .12s,border-color .12s}
 .drug:hover{transform:translateY(-2px);border-color:var(--pharm)}
@@ -372,6 +390,7 @@ const SECS=[
 const SEC=Object.fromEntries(SECS.map(s=>[s.id,s]));
 const BOOK={pol:[["Air Evacuation",8],["Geographical Area",9],["Destination Decisions",10],["Trauma Criteria",11],["ESRD Patients During Disasters",12],["Mental Health Transport",13],["Law Enforcement Custody",14],["Freestanding ERs for 911",15],["Criteria for Death / Withholding",16],["Discontinuation of Resuscitation",17],["DNR and Advance Directives",18,19],["Documentation of the PCR",20],["Initial Patient Contact",21],["Patient / No Patient",22],["Mini Mental Status",23],["Poison Center",24],["Safe Transport of Pediatrics",25],["Neglect / Abuse Reporting",26],["Scope of Practice",27],["Vital Signs",28]],
 proc:[["CPAP",29],["Bougie",30],["Orotracheal Intubation",31],["Needle Cricothyrotomy",32],["Surgical Cricothyrotomy",33],["Suctioning – Basic",34],["Suctioning – Tracheal",35],["Air-Q Airway",36],["Capnography",37],["Nebulizer Therapy",38],["Pulse Oximetry",39],["APGAR",40],["Blood Glucose",41],["Rapid NIHSS",42],["ECG & 12-Lead Placement",43],["Glasgow Coma Score",44],["Pediatric Assessment",45],["12-Lead & Code STEMI",46],["AED",47],["Manual Defibrillation",48],["Double Sequential Defib",49],["External Pacing",50],["Synchronized Cardioversion",51],["SQ and IM Injections",52],["Restraints",53],["Chest Decompression",54],["Childbirth",55],["CPR Standards",56],["Digital Block",57],["Gastric Tube",58],["LUCAS Device",59],["Medication Administration",60,62],["Spinal Precautions",63],["Splinting",64],["Video Laryngoscope",65],["Ventilator",66],["Blood Draw",67],["Central Line Maintenance",68],["External Jugular",69],["Existing Catheters",70],["Intraosseous",71],["Wound Cleaning",72],["Wound Packing",73],["SAM Pelvic Sling",74],["Slishman Traction Splint",75],["Tourniquet C-A-T",76],["Tourniquet SWAT-T",77],["Non-Lethal LE Weapons",78]]};
+let RX=[];
 let PROTOS=[],DRUGS=[],CALLS=[],CARDS=new Map(),RAPID=[];
 
 /* ---------------- state + sync ---------------- */
@@ -418,7 +437,7 @@ function addXP(n,ev){
   S.xp+=n;const t=today();
   S.days[t]=(S.days[t]||0)+n;
   if(S.last!==t){S.streak=(S.last===dayKey(-1))?S.streak+1:1;S.last=t;S.best=Math.max(S.best,S.streak)}
-  const ks=Object.keys(S.days).sort();while(ks.length>60)delete S.days[ks.shift()];
+  const ks=Object.keys(S.days).sort();while(ks.length>400)delete S.days[ks.shift()];
   if(ev){const f=document.createElement('div');f.className='xpfloat';f.textContent='+'+n+' XP';f.style.left=(ev.clientX||innerWidth/2)-30+'px';f.style.top=(ev.clientY||innerHeight/2)-30+'px';document.body.appendChild(f);setTimeout(()=>f.remove(),1000)}
   const after=levelOf(S.xp);
   if(after>before){confetti();toast('star','Level '+after+'! You are now '+RANKS[Math.min(after-1,RANKS.length-1)]);beep(880,.15);setTimeout(()=>beep(1320,.2),140)}
@@ -525,6 +544,38 @@ function buildDis(a,cand,n=3){
   for(const o of cand){if(out.length>=n)break;add(o.a)}
   return shuffle(out.slice(0,n));
 }
+/* dose questions: same-drug distractors when the question names the drug; drug+dose mix when it doesn't */
+let DRUGNAMES=null;
+function drugNames(){if(DRUGNAMES)return DRUGNAMES;const set=new Set();
+  DRUGS.forEach(d=>{set.add(d.name.toLowerCase());(d.brand||'').split(/[\/,·;()]/).forEach(b=>{b=b.trim().toLowerCase();if(b.length>3)set.add(b)});(d.doses||[]).forEach(r=>{const f=(r.form||'').toLowerCase();if(f.length>3)set.add(f)})});
+  ['txa','d10w','narcan','benadryl','calcium chloride','sodium bicarbonate','magnesium sulfate','lidocaine','epinephrine'].forEach(x=>set.add(x));
+  return DRUGNAMES=[...set].sort((a,b)=>b.length-a.length)}
+const drugFull=a=>{const l=String(a).toLowerCase().trim();return drugNames().find(n=>l.startsWith(n))||null};
+const drugOf=a=>{const n=drugFull(a);return n?n.split(/[\s(]/)[0].replace(/[^a-z0-9]/g,''):null};
+const dgts=a=>(String(a).match(/\d+(?:\.\d+)?/g)||[]).join(',');
+function drugDis(card,cand){
+  const dn=drugOf(card.a);if(!dn||!/\d/.test(card.a))return null;
+  const ql=card.q.toLowerCase();const named=ql.includes(dn)||ql.includes(drugFull(card.a));
+  const out=[];const seen=new Set([dgts(card.a)+'|'+dn]);
+  const fixed=x=>(String(x).match(/\d+:\d[\d,]*|\d+(?:\.\d+)?\s*%/g)||[]).join('|');   // concentrations like 1:10,000 or 2% never change
+  const lead=x=>{const m=String(x).replace(/\d+:\d[\d,]*/g,'').replace(/\d+(?:\.\d+)?\s*%/g,'').match(/(\d+(?:\.\d+)?)\s*(mg\/kg|mcg\/kg\/min|mcg\/kg|mcg\/min|mg\/min|mg|mcg|g|mEq|mL|J|L)?/i);return m?m[1]+(m[2]||'').toLowerCase():''};
+  const myLead=lead(card.a),myFixed=fixed(card.a);
+  const add=x=>{if(!x)return;if(drugOf(x)===dn&&(lead(x)===myLead||fixed(x)!==myFixed))return;const k=dgts(x)+'|'+drugOf(x);if(seen.has(k))return;seen.add(k);out.push(x)};
+  const home=protoOf.get(card.id);const ctx=card.q.slice(0,card.q.lastIndexOf(':')+1);
+  const pool=cand.filter(o=>!(protoOf.get(o.id)===home&&ctx.length>8&&o.q.startsWith(ctx)));
+  if(named){
+    shuffle(pool.filter(o=>drugOf(o.a)===dn&&/\d/.test(o.a))).slice(0,2).forEach(o=>add(o.a));
+    mutate(card.a).forEach(x=>{if(out.length<3)add(x)});
+    return out.length>=3?shuffle(out.slice(0,3)):null;
+  }
+  add(mutate(card.a)[0]);
+  const others=pool.filter(o=>/\d/.test(o.a)&&drugOf(o.a)&&drugOf(o.a)!==dn);
+  others.sort((x,y)=>(protoOf.get(x.id)===home?0:1)-(protoOf.get(y.id)===home?0:1));
+  for(const o of others){if(out.length>=3)break;add(o.a)}
+  if(out.length<3&&others[0])add(mutate(others[0].a)[0]);
+  mutate(card.a).forEach(x=>{if(out.length<3)add(x)});
+  return out.length>=3?shuffle(out.slice(0,3)):null;
+}
 function cardQ(card,pool,color){
   const at=atoms(card.a);
   if(at&&Math.random()<.75){
@@ -537,7 +588,7 @@ function cardQ(card,pool,color){
   const num=/\d/.test(card.a);
   const cand=shuffle(pool.filter(o=>o.id!==card.id&&o.a!==card.a&&o.a.toLowerCase()!==card.a.toLowerCase()));
   const home=protoOf.get(card.id);cand.sort((x,y)=>(protoOf.get(x.id)===home?0:1)-(protoOf.get(y.id)===home?0:1)||(/\d/.test(y.a)===num)-(/\d/.test(x.a)===num)||Math.abs(x.a.length-card.a.length)-Math.abs(y.a.length-card.a.length));
-  const dis=buildDis(card.a,cand.slice(0,30));
+  const dis=drugDis(card,cand)||buildDis(card.a,cand.slice(0,30));
   const opts=shuffle([card.a,...dis.slice(0,3)]);
   return {q:card.q,o:opts,c:[opts.indexOf(card.a)],x:card.n?card.n:'',card,color};
 }
@@ -600,7 +651,7 @@ function renderQ(){
   h+=`<div class="gut"><div class="stage" style="--c:${col}"><div class="qcard"><div class="qtop"><span>${esc(g.title)} · ${g.i+1}/${g.qs.length}</span><span>${esc(srcTag)}</span></div><div class="qbody">
   <div class="qq">${esc(q.q)}</div>${q.html?`<div class="ecgbox">${q.html}</div>`:''}${q.sub?`<p class="qhint" style="color:var(--ink);font-weight:500;font-size:16px">${esc(q.sub)}</p>`:''}${q.multi?`<div class="qhint">Select all that apply${q.note?' · '+esc(q.note):''}</div>`:''}
   <div class="opts">${q.o.map((o,i)=>{let cls='';if(g.answered){const isC=q.c.includes(i),isS=g.sel.has(i);cls=isC&&isS?'right':isS?'wrong':isC?'right miss':''}else if(g.sel.has(i))cls='sel';return `<button class="opt ${cls}" data-o="${i}" ${g.answered?'disabled':''}><span class="k">${q.multi?(g.answered&&q.c.includes(i)?'✓':''):'ABCDEF'[i]}</span><span>${esc(o)}</span></button>`}).join('')}</div>`;
-  if(g.answered){const ok=g.lastOk;h+=`<div class="fb ${ok?'good':'badf'}"><b>${ok?pick(['Nailed it.','Clean.','Textbook.','That’s the one.']):pick(['Not quite.','Close — review this.','Missed it.'])}</b>${esc(q.x||'')}${q.card?`<span class="src">${esc(protoName(q.card))}</span>`:''}</div>`}
+  if(g.answered){const ok=g.lastOk;h+=`<div class="fb ${ok?'good':'badf'}"><b>${ok?pick(['Nailed it.','Clean.','Textbook.','That’s the one.']):pick(['Not quite.','Close — review this.','Missed it.'])}</b>${esc(q.x||'')}${q.card?`<span class="src">${esc(protoName(q.card))}</span>`:''}</div>${exHTML(q.card)}`}
   h+=`</div></div><div class="pfoot">${g.answered?`<button class="btn go" data-act="next">${g.i+1<g.qs.length&&g.hearts>0?'Continue':'See results'}</button>`:q.multi?`<button class="btn go" data-act="check" ${g.sel.size?'':'disabled style="opacity:.5"'}>Check</button>`:''}</div></div></div>`;
   openPlay(h);
 }
@@ -636,7 +687,7 @@ function renderF(){
   const g=G,c=g.cards[g.i];
   let h=head(g.i/g.cards.length,g.color,`<div class="combo">${g.got}</div>`);
   h+=`<div class="gut"><div class="stage" style="--c:${g.color}"><div class="qcard"><div class="qtop"><span>${esc(g.title)} · ${g.i+1}/${g.cards.length}</span><span>${['New','Learning','Known','Known','Mastered'][boxOf(c.id)]}</span></div>
-  <div class="qbody flash" data-act="flip"><div class="qq">${esc(c.q)}</div>${g.shown?`<div class="ans">${esc(c.a)}</div>${c.n?`<div class="note">${esc(c.n)}</div>`:''}<div class="note">${esc(protoName(c))}</div>`:'<div class="tap">TAP TO FLIP · SPACE</div>'}</div></div>
+  <div class="qbody flash" data-act="flip"><div class="qq">${esc(c.q)}</div>${g.shown?`<div class="ans">${esc(c.a)}</div>${c.n?`<div class="note">${esc(c.n)}</div>`:''}<div class="note">${esc(protoName(c))}</div>${exHTML(c)}`:'<div class="tap">TAP TO FLIP · SPACE</div>'}</div></div>
   <div class="pfoot">${g.shown?'<div class="grade"><button class="btn go again" data-act="again1">Again</button><button class="btn go gotit" data-act="got">Got it</button></div>':'<button class="btn go" data-act="flip">Show answer</button>'}</div></div></div>`;
   openPlay(h);
 }
@@ -681,7 +732,7 @@ function renderC(){
   h+=`<div class="gut"><div class="stage" style="--c:${g.color}">${phs}<div class="monitor"><div class="vit">${esc(st.vitals||c.vitals)}</div>${mon}<p>${esc(c.story)}</p></div>${st.info?`<div class="info"><b>${esc((st.ph||'UPDATE').toUpperCase())}</b>${esc(st.info)}</div>`:''}${st.html12&&window.PQX?`<div class="ecgbox">${PQX.rhythmSVG(st.html12)}</div>`:''}
   <div class="qcard"><div class="qtop"><span>${esc(c.title)} · decision ${g.i+1}/${c.steps.length}</span><span>${ageLabel(c.age)}</span></div><div class="qbody"><div class="qq">${esc(st.q)}</div>${st.m?'<div class="qhint">Select all that apply</div>':''}
   <div class="opts">${st.o.map((o,i)=>{let cls='';if(g.answered){const isC=st.c.includes(i),isS=g.sel.has(i);cls=isC&&isS?'right':isS?'wrong':isC?'right miss':''}else if(g.sel.has(i))cls='sel';return `<button class="opt ${cls}" data-o="${i}" ${g.answered?'disabled':''}><span class="k">${st.m?(g.answered&&st.c.includes(i)?'✓':''):'ABCDEF'[i]}</span><span>${esc(o)}</span></button>`}).join('')}</div>
-  ${g.answered?`<div class="fb ${g.lastOk?'good':'badf'}"><b>${g.lastOk?'Good call.':'Not the protocol move.'}</b>${esc(st.x)}<span class="src">${st.web?'StatPearls / FDA label':st.gen?'General EMS practice':'CFD protocols'}${st.p?' · book p. '+st.p:''}</span></div>`:''}</div></div>
+  ${g.answered?`<div class="fb ${g.lastOk?'good':'badf'}"><b>${g.lastOk?'Good call.':'Not quite.'}</b>${esc(st.x)}<span class="src">${st.web?'StatPearls / FDA label · not CFD':st.gen?'General EMS practice · not CFD':'CFD protocols'}${st.p&&!st.web&&!st.gen?' · book p. '+st.p:''}</span></div>${st.extra?`<div class="xinfo"><div class="xh"><b>Extra info</b><span>${esc(st.extra.src)} · not graded</span></div><p>${esc(st.extra.t)}</p></div>`:''}`:''}</div></div>
   <div class="pfoot">${g.answered?`<button class="btn go" data-act="cnext">${g.i+1<c.steps.length?'Next decision':'Hand off at the ED'}</button>`:st.m?`<button class="btn go" data-act="ccheck" ${g.sel.size?'':'disabled style="opacity:.5"'}>Commit</button>`:''}</div></div></div>`;
   openPlay(h);
 }
@@ -836,6 +887,7 @@ function studySet(key){
   if(k==='s'){const s=SEC[id];const cs=PROTOS.filter(x=>x.sec===id&&ageOK(x)).flatMap(x=>x.cards);return {key,title:s.name,color:`var(--${id})`,cards:cs,pool:cs}}
   if(k==='d'){const d=DRUGS.find(x=>x.id===id);if(!d)return null;const cs=drugCards(d);return {key,title:d.name,color:'var(--pharm)',cards:cs,pool:DRUGS.flatMap(drugCards)}}
   if(k==='f'){const cs=DRUGS.flatMap(drugCards);return {key,title:'Drug Formulary',color:'var(--pharm)',cards:cs,pool:cs}}
+  if(k==='r'){const all=RX.flatMap(rxCards);if(id==='all')return {key,title:'Prescription Meds',color:'var(--rx)',cards:all,pool:all};const m=RX.find(x=>x.id===id);if(!m)return null;return {key,title:m.name,color:'var(--rx)',cards:rxCards(m),pool:all}}
   return null;
 }
 const shortCards=cs=>cs.filter(c=>c.a&&c.a.length<=70&&c.q.length<=140);
@@ -863,7 +915,7 @@ function singleMC(card,pool){
   const num=/\d/.test(card.a);const home=protoOf.get(card.id);
   const cand=shuffle(pool.filter(o=>o.id!==card.id&&o.a&&o.a.toLowerCase()!==card.a.toLowerCase()));
   cand.sort((x,y)=>(protoOf.get(x.id)===home?0:1)-(protoOf.get(y.id)===home?0:1)||(/\d/.test(y.a)===num)-(/\d/.test(x.a)===num)||Math.abs(x.a.length-card.a.length)-Math.abs(y.a.length-card.a.length));
-  const dis=buildDis(card.a,cand.slice(0,30));
+  const dis=drugDis(card,cand)||buildDis(card.a,cand.slice(0,30));
   const opts=shuffle([card.a,...dis.slice(0,3)]);
   return {o:opts,c:opts.indexOf(card.a)};
 }
@@ -915,7 +967,7 @@ function renderLearn(){
   if(g.state==='fb'){
     const msg=cur.ok?pick(['Nice work!','You got it.','Textbook.','Nailed it.']):cur.idk?'No worries — here it is.':pick(['Not quite.','Missed that one.','Close — review it.']);
     const prom=cur.ok&&lStage(c.id)>cur.before?(lStage(c.id)>=3?' Card mastered!':' Moved to Almost done.'):'';
-    h+=`<div class="fb ${cur.ok?'good':'badf'}"><b>${msg}${prom}</b>${cur.kind==='mc'&&!cur.ok?esc(c.a):''}${c.n?`<span class="src" style="color:var(--ink)">${esc(c.n)}</span>`:''}${protoName(c)?`<span class="src">${esc(protoName(c))}</span>`:''}</div>`;
+    h+=`<div class="fb ${cur.ok?'good':'badf'}"><b>${msg}${prom}</b>${cur.kind==='mc'&&!cur.ok?esc(c.a):''}${c.n?`<span class="src" style="color:var(--ink)">${esc(c.n)}</span>`:''}${protoName(c)?`<span class="src">${esc(protoName(c))}</span>`:''}</div>`;h+=exHTML(c);
     if(cur.kind==='w'&&!cur.ok&&!cur.idk)h+=`<button class="linkbtn" data-act="lover">Override: I was right</button>`;
   }
   h+=`</div></div><div class="pfoot">${g.state==='fb'?`<button class="btn go" data-act="lnext">Continue</button>`:cur.kind==='w'?`<button class="btn go" data-act="lcheck">Check answer</button>`:''}</div></div></div>`;
@@ -1036,7 +1088,7 @@ function renderTest(){
     if(q.k==='mc')h+=`<div class="opts">${q.o.map((o,j)=>{let cls='';if(done)cls=j===q.c?'right':j===q.sel?'wrong':'';else if(q.sel===j)cls='sel';return `<button class="opt ${cls}" data-act="to" data-q="${i}" data-i="${j}" ${done?'disabled':''}><span class="k">${'ABCD'[j]}</span><span>${esc(o)}</span></button>`}).join('')}</div>`;
     else if(q.k==='tf')h+=`<div class="prop">${esc(q.shown)}</div><div class="tfrow">${[[true,'True'],[false,'False']].map(([v,l])=>{let cls='';if(done)cls=v===q.truth?'right':v===q.sel?'wrong':'';else if(q.sel===v)cls='sel';return `<button class="opt ${cls}" data-act="ttf" data-q="${i}" data-v="${v?1:0}" ${done?'disabled':''} style="justify-content:center">${l}</button>`}).join('')}</div>`;
     else h+=done?`<div class="wcmp"><div class="${ok?'ok':'no'}"><small>YOUR ANSWER</small>${esc(q.input||'—')}</div></div>${!ok?`<button class="linkbtn" data-act="tov" data-q="${i}">Override: I was right</button>`:''}`:`<input class="winput" data-w="${i}" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type the answer" value="${esc(q.input)}">`;
-    if(done&&(!ok||q.k!=='mc'))h+=`<div class="key">Answer: <b>${esc(q.card.a)}</b>${q.card.n?`<br><span class="note">${esc(q.card.n)}</span>`:''}</div>`;
+    if(done&&(!ok||q.k!=='mc'))h+=`<div class="key">Answer: <b>${esc(q.card.a)}</b>${q.card.n?`<br><span class="note">${esc(q.card.n)}</span>`:''}</div>`+exHTML(q.card);
     h+=`</div>`;
   });
   h+=`<div class="pfoot">${done?`<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button class="btn" data-act="quit">Done</button><button class="btn go" data-act="tnew">New test</button></div>`:`<button class="btn go" data-act="tsub">Submit test${answered<g.qs.length?` (${g.qs.length-answered} unanswered)`:''}</button>`}</div></div></div>`;
@@ -1117,6 +1169,8 @@ function secTilesHTML(){
     return `<a class="tile" href="#sec/${s.id}" style="--c:var(--${s.id});text-decoration:none;color:inherit"><div class="ic">${svg(s.ic)}</div><span class="pct">${Math.round(m*100)}%</span><h3>${esc(s.name)}</h3><div class="meta">${esc(s.blurb)}</div><div class="meta">${meta}</div><div class="bar"><i style="width:${m*100}%"></i></div></a>`});
   const fc=DRUGS.flatMap(drugCards);const fm=learnPct(fc)/100;
   tiles.push(`<a class="tile" href="#pharm" style="--c:var(--pharm);text-decoration:none;color:inherit"><div class="ic">${svg('pill')}</div><span class="pct">${Math.round(fm*100)}%</span><h3>Drug Formulary</h3><div class="meta">Appendix 3 · every CFD drug with doses, indications and contraindications</div><div class="meta">${DRUGS.length} drugs · ${fc.length} cards</div><div class="bar"><i style="width:${fm*100}%"></i></div></a>`);
+  const rc=RX.flatMap(rxCards);const rm=learnPct(rc)/100;
+  tiles.push(`<a class="tile" href="#rx" style="--c:var(--rx);text-decoration:none;color:inherit"><div class="ic">${svg('pill')}</div><span class="pct">${Math.round(rm*100)}%</span><h3>Prescription Meds</h3><div class="meta">Home meds you run into on calls · not CFD</div><div class="meta">${RX.length} meds · ${rc.length} cards</div><div class="bar"><i style="width:${rm*100}%"></i></div></a>`);
   return tiles.join('');
 }
 function ageSwitch(){return `<div class="seg" role="group" aria-label="Patient age">${[['all','All ages'],['A','Adult'],['P','Peds']].map(([k,l])=>`<button data-gage="${k}" aria-pressed="${ageG===k}">${l}</button>`).join('')}</div>`}
@@ -1138,6 +1192,7 @@ function vHome(){
     <button class="qbtn" data-go="weak" style="background:linear-gradient(135deg,#7cf3ff,#4da3ff)"><span><small>Your shakiest cards</small><big>Fix Weak Spots</big></span>${svg('bolt')}</button>
     <button class="qbtn" data-go="call" style="background:linear-gradient(135deg,#ff6b6b,#ff6bd6)"><span><small>Random branching call</small><big>Run a Call</big></span>${svg('siren')}</button>
    </div></section>
+   ${heatHTML()}
    ${recent.length>1?`<h2 class="sec">Jump back in</h2><div class="plist">${recent.slice(1).map(protoRow).join('')}</div>`:''}
    <div style="display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin:34px 0 14px"><h2 class="sec" style="margin:0">Protocol book <small>Same order as the book</small></h2>${ageSwitch()}</div><div class="tiles">${secTilesHTML()}</div>`;
 }
@@ -1223,6 +1278,54 @@ function vProto(id){
   <h2 class="sec">Terms <small>${p.cards.length}</small></h2>${termsHTML(p.cards)}`;
 }
 let pharmCat='All';
+/* ----- study heatmap (Anki-style) ----- */
+let heatSel=null;
+function heatHTML(){
+  const W=30,end=new Date();end.setHours(0,0,0,0);
+  const start=new Date(end);start.setDate(start.getDate()-start.getDay()-7*(W-1));
+  const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const lvl=x=>!x?0:x<25?1:x<50?2:x<100?3:4;
+  let cols='',studied=0,total=0,mon='';let lastM=-1;
+  for(let w=0;w<W;w++){let cells='';
+    const wk=new Date(start);wk.setDate(start.getDate()+7*w);
+    mon+=`<span>${wk.getMonth()!==lastM?wk.toLocaleString('en-US',{month:'short'}):''}</span>`;lastM=wk.getMonth();
+    for(let d=0;d<7;d++){const day=new Date(start);day.setDate(start.getDate()+7*w+d);
+      if(day>end){cells+='<i class="hx"></i>';continue}
+      const k=key(day),x=S.days[k]||0;if(x){studied++;total+=x}
+      cells+=`<button class="h${lvl(x)}${k===today()?' ht':''}${heatSel===k?' hs':''}" data-heat="${k}" aria-label="${day.toDateString()}: ${x} XP"></button>`}
+    cols+=`<div class="hcol">${cells}</div>`}
+  const sel=heatSel?(()=>{const [y,m,d]=heatSel.split('-').map(Number);return `${new Date(y,m-1,d).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})} · <b>${S.days[heatSel]||0} XP</b>`})():'Tap a day to see its XP';
+  const cur=S.last===today()||S.last===dayKey(-1)?S.streak:0;
+  return `<h2 class="sec">Study heatmap <small>Last ${W} weeks</small></h2><div class="heat"><div class="hmon">${mon}</div><div class="hgrid">${cols}</div>
+   <div class="hfoot"><span id="heatSel">${sel}</span><span class="hkey">Less<i class="h0"></i><i class="h1"></i><i class="h2"></i><i class="h3"></i><i class="h4"></i>More</span></div>
+   <div class="hstats"><div><b>${studied}</b><span>days studied</span></div><div><b>${cur}</b><span>current streak</span></div><div><b>${S.best}</b><span>longest streak</span></div><div><b>${studied?Math.round(total/studied):0}</b><span>avg XP per study day</span></div></div></div>`;
+}
+/* ----- prescription meds (not CFD) ----- */
+const exHTML=c=>c&&c.ex?`<div class="xinfo"><div class="xh"><b>Extra info</b><span>${esc(c.ex.src)} · not graded</span></div><p>${esc(c.ex.t)}</p></div>`:'';
+function rxCards(m){const c=[];const mk=(q,a)=>{if(a)c.push({id:'rx:'+m.id+':'+q.length+':'+q.slice(-10),q,a,n:'Not CFD · FDA label'})};
+  mk(`${m.name}: brand name?`,m.brand);mk(`${m.name}: drug class?`,m.cls);mk(`${m.name}: what is it used for?`,m.uses.join(' · '));
+  mk(`${m.name}: how does it work?`,m.how);mk(`${m.name}: what to watch for?`,m.watch.join(' · '));return c}
+function vRx(){
+  const all=RX.flatMap(rxCards);
+  return `<div class="band" style="--c:var(--rx)"><div><h1>Prescription Meds</h1><p>Home medications you'll see on calls. This is general drug info from FDA labels, not CFD, and it never overrides your protocols. Where a med ties to a CFD protocol, the protocol page is listed. Tell Claude any med you don't know and it gets added here.</p></div></div>
+  <p style="margin-top:10px"><a href="#home">← Protocols</a></p>
+  ${RX.length?`<h2 class="sec">Study all prescription meds</h2>${masteryHTML(all).replace('<div class="mbars"','<div class="mbars" style="margin-top:10px"')}${modesHTML('r:all')}
+  <h2 class="sec">Meds <small>${RX.length}</small></h2><div class="drugs">${RX.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(m=>`<a class="drug" href="#rx/${m.id}" style="text-decoration:none;color:inherit"><b>${esc(m.name)}</b><small>${esc(m.brand.split(' · ')[0])}</small><small>${esc(m.cls)}</small><div class="bar"><i style="width:${learnPct(rxCards(m))}%"></i></div></a>`).join('')}</div>`:'<p class="note">No meds added yet.</p>'}`;
+}
+function vRxMed(id){
+  const m=RX.find(x=>x.id===id);if(!m)return vRx();
+  const list=a=>a&&a.length?'<ul>'+a.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>':'';
+  return `<p><a href="#rx">← Prescription Meds</a></p><div class="band" style="--c:var(--rx)"><div><h1>${esc(m.name)}</h1><p>${esc(m.brand)} · ${esc(m.cls)}</p></div></div>
+  <div>
+   <div class="psec"><h3>Used for <span class="badge">FDA label · not CFD</span></h3>${list(m.uses)}</div>
+   <div class="psec"><h3>How it works</h3><p>${esc(m.how)}</p></div>
+   <div class="psec"><h3>Watch for</h3>${list(m.watch)}</div>
+   ${m.ems&&m.ems.length?`<div class="psec"><h3>On a call <span class="badge">general EMS practice · not CFD</span></h3>${list(m.ems)}</div>`:''}
+   ${m.cfd&&m.cfd.length?`<div class="psec"><h3>In your protocols <span class="badge">CFD</span></h3><ul>${m.cfd.map(c=>`<li>${esc(c.t)} <span class="note">· book p. ${c.p}</span></li>`).join('')}</ul></div>`:''}
+   <h2 class="sec">Study ${esc(m.name)}</h2>${modesHTML('r:'+m.id)}
+   <div class="psec"><h3>Sources</h3><ul>${m.src.map(u=>`<li><a href="${esc(u)}" target="_blank" rel="noopener">FDA label (DailyMed)</a></li>`).join('')}</ul></div>
+  </div>`;
+}
 function vPharm(){
   const cats=['All',...new Set(DRUGS.map(d=>d.cat))];
   const ds=DRUGS.filter(d=>pharmCat==='All'||d.cat===pharmCat);
@@ -1283,12 +1386,13 @@ function route(){
   let html;
   if(!PROTOS.length){return}
   const alias={arcade:'home',rhythms:'home',rapid:'home',practice:'home',calls:'home',book:'home'};const rr=alias[r]||r;
-  if(window.PQX&&PQX.views[rr])html=PQX.views[rr](arg);else if(rr==='book')html=vBook();else if(rr==='sec')html=vSection(arg);else if(rr==='p')html=vProto(arg);else if(rr==='pharm')html=vPharm();else if(rr==='drug')html=vDrug(arg);else if(rr==='calls')html=vCalls();else if(rr==='me')html=vMe();else html=vHome();
+  if(window.PQX&&PQX.views[rr])html=PQX.views[rr](arg);else if(rr==='book')html=vBook();else if(rr==='sec')html=vSection(arg);else if(rr==='p')html=vProto(arg);else if(rr==='pharm')html=vPharm();else if(rr==='rx')html=arg?vRxMed(arg):vRx();else if(rr==='drug')html=vDrug(arg);else if(rr==='calls')html=vCalls();else if(rr==='me')html=vMe();else html=vHome();
   $('#view').innerHTML=html;
-  const tab={drug:'home',sec:'home',p:'home',pharm:'home'}[rr]||rr;
+  const tab={drug:'home',sec:'home',p:'home',pharm:'home',rx:'home'}[rr]||rr;
   document.querySelectorAll('nav.tabs a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.r===tab));
 }
 addEventListener('hashchange',()=>{termFilter='all';route();scrollTo(0,0)});
+document.addEventListener('click',e=>{const h=e.target.closest('[data-heat]');if(!h)return;heatSel=heatSel===h.dataset.heat?null:h.dataset.heat;const y=scrollY;route();scrollTo(0,y)});
 
 /* quiz factories */
 const sampleCards=(cards,n)=>shuffle(cards).sort((a,b)=>boxOf(a.id)-boxOf(b.id)+(Math.random()-.5)*1.5).slice(0,n);
@@ -1347,6 +1451,7 @@ $('#mClose').onclick=()=>{$('#modal').hidden=true;$('#mBody').innerHTML=''};
 function finishCustom(name,score,nb,xp,again,color){if(nb)confetti();openPlay(head(1,color)+`<div class="gut"><div class="stage res" style="--c:${color}"><div class="big">${esc(score)}</div><h2>${nb?'New personal best!':esc(name)}</h2><div class="row"><div class="stat"><b>+${xp}</b><span>XP</span></div><div class="stat"><b>${S.streak}</b><span>day streak</span></div></div><div class="pfoot" style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button class="btn" data-act="quit">Done</button><button class="btn go" data-act="again">Play again</button></div></div></div>`);G={type:'done',again,color}}
 window.PQ={buildDis,mutate,esc,shuffle,pick,svg,IC,S:()=>S,save,addXP,good,bad,beep,toast,confetti,openPlay,closePlay,head,startQuiz,PROTOS:()=>PROTOS,DRUGS:()=>DRUGS,drugCards,SECS,SEC,route,setG:x=>{G=x},getG:()=>G,finishCustom};
 /* ---------------- load ---------------- */
+fetch('App/rx.json').then(r=>r.ok?r.json():[]).then(x=>{RX=Array.isArray(x)?x:[];if(PROTOS.length)route()}).catch(()=>{});
 Promise.all(['protocols.json','pharm.json','scenarios.json'].map(f=>fetch('App/'+f).then(r=>r.json()))).then(([p,ph,sc])=>{
   PROTOS=p;DRUGS=ph.drugs;CALLS=sc;
   for(const pr of PROTOS)for(const c of pr.cards)protoOf.set(c.id,pr);
