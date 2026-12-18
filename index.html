@@ -177,6 +177,13 @@ a.qbtn{color:#0f1330}
 .chipsrow{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
 .fchip{padding:8px 14px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-weight:700;font-size:14px;color:var(--mute)}
 .fchip[aria-pressed=true]{background:var(--pharm);color:#0f1330;border-color:transparent}
+.weakbox{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:16px;margin-top:16px}
+.weakbox h3{margin:0 0 12px;font-size:17px}.weakbox h3 small{font-weight:400;opacity:.6;font-size:12px;margin-left:6px}
+.weakbox h4{margin:16px 0 8px;font-size:14px;opacity:.8}
+.wbars{display:grid;gap:8px}.wrow{display:grid;grid-template-columns:120px 1fr 44px;gap:10px;align-items:center;color:inherit;text-decoration:none;font-size:14px}
+.wtk{height:12px;border-radius:8px;background:#0b0f26;overflow:hidden}.wtk i{display:block;height:100%;border-radius:8px}
+.wrow b{text-align:right}.wp{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.wp a{flex:1;min-width:0;color:inherit;text-decoration:none;display:flex;flex-direction:column}.wp small{opacity:.65}.wp .btn{padding:6px 14px}
 .heat{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:16px}
 .hmon{display:grid;grid-template-columns:repeat(30,1fr);gap:3px;font-size:11px;font-weight:800;color:var(--mute);margin-bottom:4px;min-height:14px}
 .hmon span{white-space:nowrap;overflow:visible}
@@ -485,6 +492,7 @@ function confetti(){
 
 /* ---------------- mastery ---------------- */
 const boxOf=id=>S.box[id]||0;
+function tally(id,ok){if(!id)return;S.hist=S.hist||{};const h=S.hist[id]||(S.hist[id]=[0,0]);h[ok?0:1]++}
 const mastery=cards=>cards.length?cards.reduce((a,c)=>a+Math.min(boxOf(c.id),3)/3,0)/cards.length:0;
 const starsOf=m=>m>=.999?3:m>=.67?2:m>=.34?1:0;
 const starsHTML=m=>{const n=starsOf(m);return '<span class="stars">'+[0,1,2].map(i=>`<svg viewBox="0 0 24 24" style="color:${i<n?'var(--gold)':'#3a4180'}">${IC.star}</svg>`).join('')+'</span>'};
@@ -660,8 +668,8 @@ function answer(ev){
   const g=G,q=g.qs[g.i];
   const ok=q.c.length===g.sel.size&&q.c.every(i=>g.sel.has(i));
   g.answered=true;g.lastOk=ok;S.stats.ans++;
-  if(ok){g.right++;g.combo++;S.stats.right++;S.stats.comboBest=Math.max(S.stats.comboBest,g.combo);const m=g.combo>=5?2:g.combo>=3?1.5:1;const x=10*m*g.mult*(q.multi?1.5:1);g.xp+=x;addXP(x,ev);good();if(q.card)S.box[q.card.id]=Math.min(boxOf(q.card.id)+1,4)}
-  else{g.combo=0;if(g.hearts<99)g.hearts--;g.miss.push(q);bad();if(q.card)S.box[q.card.id]=0;save()}
+  if(ok){g.right++;g.combo++;S.stats.right++;S.stats.comboBest=Math.max(S.stats.comboBest,g.combo);const m=g.combo>=5?2:g.combo>=3?1.5:1;const x=10*m*g.mult*(q.multi?1.5:1);g.xp+=x;addXP(x,ev);good();if(q.card){S.box[q.card.id]=Math.min(boxOf(q.card.id)+1,4);tally(q.card.id,1)}}
+  else{g.combo=0;if(g.hearts<99)g.hearts--;g.miss.push(q);bad();if(q.card){S.box[q.card.id]=0;tally(q.card.id,0)}save()}
   renderQ();
 }
 function finishQuiz(){
@@ -693,7 +701,7 @@ function renderF(){
 }
 function gradeF(ok,ev){
   const g=G,c=g.cards[g.i];S.stats.cards++;
-  if(ok){S.box[c.id]=Math.min(boxOf(c.id)+1,4);g.got++;g.xp+=5;addXP(5,ev);good()}else{S.box[c.id]=0;save();beep(300,.08)}
+  if(ok){S.box[c.id]=Math.min(boxOf(c.id)+1,4);tally(c.id,1);g.got++;g.xp+=5;addXP(5,ev);good()}else{S.box[c.id]=0;tally(c.id,0);save();beep(300,.08)}
   g.i++;g.shown=false;
   if(g.i>=g.cards.length){
     const m=mastery(g.all);
@@ -983,12 +991,12 @@ function learnAnswer(ok,ev,idk){
   if(ok){
     S.stats.right++;g.right++;g.doneN++;
     if(!g.review){if(cur.kind==='mc')setLearn(c.id,(st>=2&&!lOpt().written)?3:Math.max(st,2));else setLearn(c.id,3)}
-    S.box[c.id]=Math.min(boxOf(c.id)+1,4);
+    S.box[c.id]=Math.min(boxOf(c.id)+1,4);tally(c.id,1);
     addXP(cur.kind==='w'?10:5,ev);good();
     if(lStage(c.id)>=3&&st<3)beep(1320,.12);
   }else{
     if(!g.review)setLearn(c.id,1);
-    S.box[c.id]=0;bad();
+    S.box[c.id]=0;tally(c.id,0);bad();
     if(cur.it.rep<2){g.queue.push({c,rep:cur.it.rep+1});g.total++}else g.doneN++;
     save();
   }
@@ -1097,7 +1105,7 @@ function renderTest(){
 }
 function submitTest(ev){
   const g=G;g.state='done';let right=0;
-  g.qs.forEach(q=>{const ok=testScore(q);S.stats.ans++;if(ok){right++;S.stats.right++;S.box[q.card.id]=Math.min(boxOf(q.card.id)+1,4)}else S.box[q.card.id]=0});
+  g.qs.forEach(q=>{const ok=testScore(q);S.stats.ans++;if(ok){right++;S.stats.right++;S.box[q.card.id]=Math.min(boxOf(q.card.id)+1,4)}else S.box[q.card.id]=0;tally(q.card.id,ok)});
   const pct=Math.round(right/g.qs.length*100);
   S.tbest=S.tbest||{};if(S.tbest[g.set.key]==null||pct>S.tbest[g.set.key])S.tbest[g.set.key]=pct;
   addXP(right*6+(pct===100?30:0),ev);if(pct===100)confetti();if(pct>=70)good();else bad();
@@ -1193,6 +1201,7 @@ function vHome(){
     <button class="qbtn" data-go="call" style="background:linear-gradient(135deg,#ff6b6b,#ff6bd6)"><span><small>Random branching call</small><big>Run a Call</big></span>${svg('siren')}</button>
    </div></section>
    ${heatHTML()}
+   ${weakHTML()}
    ${recent.length>1?`<h2 class="sec">Jump back in</h2><div class="plist">${recent.slice(1).map(protoRow).join('')}</div>`:''}
    <div style="display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin:34px 0 14px"><h2 class="sec" style="margin:0">Protocol book <small>Same order as the book</small></h2>${ageSwitch()}</div><div class="tiles">${secTilesHTML()}</div>`;
 }
@@ -1265,7 +1274,9 @@ function vProto(id){
   const drugs=DRUGS.filter(d=>{const n=d.name.split(/[ (/]/)[0].toLowerCase();return n.length>3&&txt.includes(n)||txt.includes(d.brand.split(/[ /·]/)[0].toLowerCase())&&d.brand.length>3});
   const ob=(S.arcade||{})['order_p_'+p.id];
   let extra='';
-  if(p.flow)extra+=`<button class="mode" data-ps="${p.id}" style="--c:#b980ff"><span class="mi">${svg('list')}</span><span><b>Treatment Order</b><small>${p.flow.length} situation${p.flow.length>1?'s':''} in book order</small></span>${ob!=null?`<span class="mr">Best ${ob}%</span>`:'<span></span>'}</button>`;
+  if(p.pg&&p.pg.length){let pb={};try{pb=JSON.parse(localStorage.getItem('pg.best')||'{}')}catch(e){}
+    p.pg.forEach(([k,pgn])=>{extra+=`<a class="mode" href="Fill/index.html?p=${k}&back=${encodeURIComponent('#p/'+p.id)}" style="--c:#ffd23f;text-decoration:none;color:inherit"><span class="mi">${svg('list')}</span><span><b>Fill in the page${p.pg.length>1?' · p. '+pgn:''}</b><small>The real page with the answers blanked out. Put each one back where it goes.</small></span>${pb[k]!=null?`<span class="mr">Best ${pb[k]}%</span>`:'<span></span>'}</a>`})}
+  else if(p.flow)extra+=`<button class="mode" data-ps="${p.id}" style="--c:#b980ff"><span class="mi">${svg('list')}</span><span><b>Treatment Order</b><small>${p.flow.length} situation${p.flow.length>1?'s':''} in book order</small></span>${ob!=null?`<span class="mr">Best ${ob}%</span>`:'<span></span>'}</button>`;
   if(p.name.includes('Destination'))extra+=`<button class="mode" data-mode="chart" style="--c:#c0c6e0"><span class="mi">${svg('shield')}</span><span><b>Destination Chart</b><small>Fill in the hospital chart</small></span><span></span></button><button class="mode" data-mode="dest" style="--c:#b980ff"><span class="mi">${svg('siren')}</span><span><b>Destination Dash</b><small>Patient → first-choice hospital</small></span><span></span></button>`;
   if(calls.length)extra+=`<button class="mode" data-call="${pick(calls).id}" style="--c:var(--calls)"><span class="mi">${svg('siren')}</span><span><b>Run a call</b><small>${calls.length} branching call${calls.length>1?'s':''} use this protocol</small></span><span></span></button>`;
   return `<p><a href="#sec/${p.sec}">← ${esc(SEC[p.sec].name)}</a></p>
@@ -1280,6 +1291,21 @@ function vProto(id){
 let pharmCat='All';
 /* ----- study heatmap (Anki-style) ----- */
 let heatSel=null;
+
+function cardScore(id){const h=S.hist&&S.hist[id];if(h&&h[0]+h[1])return{s:h[0]/(h[0]+h[1]),n:h[0]+h[1]};if(S.box[id]!==undefined)return{s:boxOf(id)/4,n:1};return null}
+function weakData(){const pr=[],sec={};
+  PROTOS.forEach(p=>{if(!ageOK(p))return;let t=0,n=0;p.cards.forEach(c=>{const r=cardScore(c.id);if(r){t+=r.s*r.n;n+=r.n}});
+    const pb=(()=>{try{const b=JSON.parse(localStorage.getItem('pg.best')||'{}');const v=(p.pg||[]).map(x=>b[x[0]]).filter(x=>x!=null);return v.length?v.reduce((a,x)=>a+x,0)/v.length/100:null}catch(e){return null}})();
+    if(pb!=null){t+=pb*3;n+=3}
+    if(n){pr.push({p,s:t/n,n});const k=p.sec;sec[k]=sec[k]||{t:0,n:0,a:0};sec[k].t+=t;sec[k].n+=n;sec[k].a+=p.cards.length}});
+  const secs=SECS.map(x=>({x,s:sec[x.id]?sec[x.id].t/sec[x.id].n:null,n:sec[x.id]?sec[x.id].n:0})).filter(r=>r.n>=5).sort((a,b)=>a.s-b.s);
+  return{secs,pr:pr.filter(r=>r.n>=4).sort((a,b)=>a.s-b.s).slice(0,5)}}
+function weakHTML(){const {secs,pr}=weakData();
+  const col=s=>s<.6?'var(--bad)':s<.8?'#ffb347':'var(--ok)';
+  if(!secs.length)return `<section class="weakbox"><h3>Weakest areas</h3><p class="note">Answer a few quizzes, flashcards, or Fill in the page games and your weakest sections will show up here.</p></section>`;
+  const bars=secs.map(r=>`<a class="wrow" href="#sec/${r.x.id}"><span class="wl">${esc(r.x.name)}</span><span class="wtk"><i style="width:${Math.max(4,Math.round(r.s*100))}%;background:${col(r.s)}"></i></span><b>${Math.round(r.s*100)}%</b></a>`).join('');
+  const ps=pr.map(r=>`<div class="wp"><a href="#p/${r.p.id}"><span>${esc(r.p.name)}</span><small>${ageLabel(r.p.age)} · ${Math.round(r.s*100)}% · ${r.n} answers</small></a><button class="btn" data-drill="${r.p.id}">Drill</button></div>`).join('');
+  return `<section class="weakbox"><h3>Weakest areas <small>accuracy by section, lowest first</small></h3><div class="wbars">${bars}</div>${ps?`<h4>Shakiest protocols</h4>${ps}`:''}</section>`}
 function heatHTML(){
   const W=30,end=new Date();end.setHours(0,0,0,0);
   const start=new Date(end);start.setDate(start.getDate()-start.getDay()-7*(W-1));
@@ -1421,6 +1447,7 @@ $('#view').addEventListener('click',e=>{
   if(ds.st){studyStart(ds.st,ds.set);return}
   if(ds.sord){const l=PROTOS.filter(p=>p.sec===ds.sord&&p.flow&&ageOK(p));if(window.PQX&&PQX.orderList)PQX.orderList(l);return}
   if(ds.tfl){termFilter=ds.tfl;const y=scrollY;route();scrollTo(0,y);return}
+  if(ds.drill){const p=PROTOS.find(x=>x.id===ds.drill);if(p){const f=()=>sampleCards(p.cards,10).map(qForCard);startQuiz(p.name,'var(--'+p.sec+')',f)}return}
   if(ds.go)quick(ds.go,t);
 });
 function quick(k,t){
