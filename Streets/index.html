@@ -33,17 +33,31 @@ body::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area
 .chips{margin-left:auto;display:flex;gap:6px}
 .chip{display:flex;align-items:center;gap:5px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 10px 5px 8px;font-weight:700;font-size:14px;white-space:nowrap}
 .chip svg{width:17px;height:17px}
-.chip.fire{color:#ffb347}.chip.bolt{color:var(--xp)}.chip.lv{color:var(--gold)}
-@media(max-width:420px){.brand span{display:none}}
+.chip.fire{color:#ffb347}.chip.cold{color:var(--mute)}.chip.bolt{color:var(--xp)}.chip.lv{color:var(--gold)}
+@media(max-width:600px){.brand span{display:none}}
+.chip b{font-weight:700}
+nav.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding-bottom:8px}
+nav.tabs a{color:var(--mute);text-decoration:none;font-weight:700;font-size:15px;padding:7px 14px;border-radius:999px;white-space:nowrap}
+nav.tabs a[aria-current]{background:var(--ink);color:var(--bg)}
+nav.tabs a:hover:not([aria-current]){color:var(--ink);background:var(--panel)}
+@media(max-width:600px){nav.tabs{gap:0;justify-content:space-between}nav.tabs a{font-size:13.5px;padding:7px 9px}}
+.top .chips{gap:8px}.top .chip{gap:6px;padding:5px 11px 5px 8px}.top .chip svg{width:18px;height:18px}
+@media(max-width:600px){.top .chip{padding:4px 9px 4px 6px;font-size:13px}}
+
 </style>
-<header class="top gut"><div class="wrap topin">
-  <a class="brand" href="../index.html#home" style="color:inherit;text-decoration:none" title="Back to Protocol Quest"><svg viewBox="0 0 32 32"><path d="M16 2l11 4v9c0 7-5 12-11 15C10 27 5 22 5 15V6z" fill="#ff5252"/><path d="M14 9h4v5h5v4h-5v5h-4v-5H9v-4h5z" fill="#fff"/></svg><span>‹ Protocol Quest</span></a><span style="font-weight:900;font-size:19px;color:#ff7a45;white-space:nowrap">Streets</span>
-  <div class="chips">
-    <div class="chip fire" title="Day streak"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-4-1-6 1-9z"/></svg><b id="cStreak">0</b></div>
-    <div class="chip bolt" title="XP"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><b id="cXp">0</b></div>
-    <div class="chip lv" title="Level"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"/></svg>Lv <b id="cLv">1</b></div>
+<header class="top gut">
+  <div class="wrap">
+    <div class="topin">
+      <a class="brand" href="../index.html#home" style="color:inherit;text-decoration:none"><svg viewBox="0 0 32 32"><path d="M16 2l11 4v9c0 7-5 12-11 15C10 27 5 22 5 15V6z" fill="#ff5252"/><path d="M14 9h4v5h5v4h-5v5h-4v-5H9v-4h5z" fill="#fff"/></svg><span>Protocol Quest</span></a>
+      <div class="chips">
+        <div class="chip fire"  title="Day streak"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2s5 5 5 10a5 5 0 01-10 0c0-2 1-3 1-3s0 2 2 3c0-4 2-6 2-10z"/></svg><b id="cStreak">0</b></div>
+        <div class="chip bolt"  title="Total XP"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg><b id="cXp">0</b></div>
+        <div class="chip lv"  title="Level"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z"/></svg><b id="cLv">1</b></div>
+      </div>
+    </div>
+    <nav class="tabs" aria-label="Sections"><a href="../index.html#home">Protocols</a><a href="index.html" aria-current="page">Streets</a><a href="../index.html#me">Profile</a></nav>
   </div>
-</div></header>
+</header>
 
 <style>
 main{padding-block:20px 80px}
@@ -279,7 +293,7 @@ function drawDistrict(){
 }
 let lbFilter='all';
 function renderHome(){
-  const L=pqInfo();$('cXp').textContent=L.xp.toLocaleString();$('cLv').textContent=L.lv;$('cStreak').textContent=L.streak;
+  const L=pqInfo();$('cXp').textContent=L.xp.toLocaleString();$('cLv').textContent=L.lv;$('cStreak').textContent=L.streak;$('cStreak').parentNode.classList.toggle('cold',!L.streak);
   $('rLv').textContent=L.lv;$('rTitle').textContent=L.title;$('rSub').textContent=`${L.cur} / ${L.need} XP to level ${L.lv+1}`;
   $('rBar').style.width=(100*L.cur/L.need)+'%';$('ringArc').setAttribute('stroke-dashoffset',327*(1-L.cur/L.need));
   const ms=ORDER.map(boxMastery);$('sMastery').textContent=Math.round(100*ms.reduce((a,m)=>a+(m||0),0)/ORDER.length)+'%';
