@@ -144,7 +144,7 @@
         (up ? '<input name="name" placeholder="Your name (shows on the leaderboard)" maxlength="30" autocomplete="nickname" required>' +
           '<div style="display:flex;gap:10px"><select name="station" aria-label="Station"><option value="">Station…</option><option value="1">Station 1</option><option value="2">Station 2</option></select>' +
           '<select name="shift" aria-label="Shift"><option value="">Shift…</option><option value="A">A shift</option><option value="B">B shift</option><option value="C">C shift</option></select></div>' : '') +
-        '<input name="email" type="email" placeholder="Email" autocomplete="email" autocapitalize="none" required>' +
+        '<input name="email" type="email" placeholder="Email" autocomplete="email" autocapitalize="none" required value="' + esc(note && note.email || '') + '">' +
         (rs ? '' : '<input name="pw" type="password" placeholder="Password' + (up ? ' (6+ characters)' : '') + '" autocomplete="' + (up ? 'new-password' : 'current-password') + '" required>') +
         '<button class="btn go">' + (up ? 'Create account' : rs ? 'Send reset email' : 'Sign in') + '</button></form>' +
         (rs ? '' : '<button class="btn" data-a="google">' + (up ? 'Sign up with Google instead' : 'Continue with Google') + '</button>') + msg() +
@@ -164,6 +164,11 @@
 
   function enter(acct) {   // the right code was typed for this account
     tries = 0;
+    var c = cloud();
+    if (acct.relink && !(c && c.user && c.user.uid === acct.uid)) {   // code is right, but this browser lost the sign-in
+      A.switchTo(acct.uid);
+      return show('in', { ok: 1, relink: 1, email: acct.email || '', t: 'Code accepted. This browser lost your sign-in, so enter your password once to reconnect. After that your code works again.' });
+    }
     var switching = A.active() !== acct.uid;
     A.switchTo(acct.uid); A.markUnlocked(acct.uid);
     show('hello', { name: acct.name || 'back' });
@@ -227,7 +232,7 @@
     var f = e.target.closest('[data-f]'); if (!f) return; e.preventDefault();
     var c = cloud(); if (!c) return show(mode, { t: 'Still connecting. Try again in a second.' });
     var v = {}; new FormData(f).forEach(function (val, key) { v[key] = String(val).trim() });
-    var m = f.getAttribute('data-f'), forgot = note && note.forgot;
+    var m = f.getAttribute('data-f'), forgot = note && (note.relink ? 'relink' : note.forgot);
     var p = m === 'reset' ? c.resetPassword(v.email).then(function () { show('in', { ok: 1, t: 'Check your email for the reset link.' }) })
       : c.login(m === 'up' ? 'up' : 'in', v, forgot);
     show('wait');

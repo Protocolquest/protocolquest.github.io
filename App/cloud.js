@@ -4,7 +4,7 @@
    Works by syncing the app's own localStorage keys, so every page (Protocols,
    Streets, page games) keeps working offline exactly as before. */
 import { initializeApp, getApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
+import { getAuth, initializeAuth, browserLocalPersistence, indexedDBLocalPersistence, browserPopupRedirectResolver, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   updateProfile, sendPasswordResetEmail, sendEmailVerification, signOut, GoogleAuthProvider, signInWithPopup, signInWithRedirect }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, collection, query, where, orderBy, limit, getDocs }
@@ -24,7 +24,9 @@ const ACC = window.PQAcct;
 const appFor = name => { try { return getApp(name) } catch (e) { return initializeApp(firebaseConfig, name) } };
 const activeAcct = ACC && ACC.active() ? ACC.find(ACC.active()) : null;
 let app = appFor(activeAcct && activeAcct.app ? activeAcct.app : '[DEFAULT]');
-let auth = getAuth(app);
+/* keep the sign-in in this browser's saved storage so it survives closing the browser */
+const authFor = a => { try { return initializeAuth(a, { persistence: [browserLocalPersistence, indexedDBLocalPersistence], popupRedirectResolver: browserPopupRedirectResolver }) } catch (e) { return getAuth(a) } };
+let auth = authFor(app);
 let db = getFirestore(app);
 
 /* localStorage keys that make up one person's progress */
@@ -96,6 +98,7 @@ async function pushBoard() {
 let fresh = null;   // 'in' | 'up' | 'forgot' when the person just signed in on the code screen
 try { fresh = sessionStorage.getItem('pq.fresh'); sessionStorage.removeItem('pq.fresh') } catch (e) {}
 async function onSignedIn(u) {
+  if (ACC) ACC.upsert({ uid: u.uid, relink: 0, email: u.email || '' });
   const m = getMeta();
   if (m.uid && m.uid !== u.uid) { clearLocal(); m.t = 0 }   // safety: never mix two people's progress
   status = 'syncing'; emit();
@@ -133,7 +136,10 @@ onAuthStateChanged(auth, u => {
   if (u) { if (ACC) { ACC.upsert({ uid: u.uid, app: app.name }); if (!ACC.active()) ACC.setActive(u.uid) } onSignedIn(u) }
   else {
     status = 'local';
-    if (ACC && ACC.active() && activeAcct) { ACC.remove(ACC.active()); ACC.setActive(null); clearLocal(); putMeta({}) }  // signed out, or the session expired
+    let meant = false; try { meant = !!sessionStorage.getItem('pq.signout'); sessionStorage.removeItem('pq.signout') } catch (e) {}
+    const me = ACC && ACC.active() && activeAcct ? ACC.find(ACC.active()) : null;
+    if (me && (meant || !me.h)) { ACC.remove(me.uid); ACC.setActive(null); clearLocal(); putMeta({}) }   // they tapped Sign out
+    else if (me) ACC.upsert({ uid: me.uid, relink: 1 });   // the sign-in was lost: keep their code and progress, ask for the password once after the code
     if (was) { try { sessionStorage.removeItem('pq.unlocked') } catch (e) {} location.reload(); return }
     lockAuth(null);
   }
@@ -145,7 +151,7 @@ async function login(kind, v, forgot) {
   let cred;
   if (kind === 'google') { kind = 'in' }
   const slot = 'pq-' + Math.random().toString(36).slice(2, 10);
-  const a2 = getAuth(appFor(slot));
+  const a2 = authFor(appFor(slot));
   if (v === undefined) {
     const pr = new GoogleAuthProvider();
     cred = await signInWithPopup(a2, pr);
@@ -162,7 +168,7 @@ async function login(kind, v, forgot) {
     ACC.setActive(u.uid);
   }
   if (kind === 'up' && v && v.name) rawSet.call(ls, 'pq.profile', JSON.stringify(Object.assign(profile(), { name: v.name }, v.station ? { station: v.station } : {}, v.shift ? { shift: v.shift } : {})));
-  try { sessionStorage.setItem('pq.fresh', forgot ? 'forgot' : kind) } catch (e) {}
+  try { sessionStorage.setItem('pq.fresh', forgot === 'relink' ? 'relink' : forgot ? 'forgot' : kind) } catch (e) {}
   location.reload();
 }
 
@@ -273,7 +279,7 @@ document.addEventListener('click', async e => {
   const tb = t.closest('[data-pqa-tab]'); if (tb) { boardTab = tb.dataset.pqaTab; render(); return }
   if (t.closest('[data-pqa-verify]')) { try { await sendEmailVerification(user); note = { ok: 1, t: 'Sent. Check your inbox (and spam).' } } catch (err) { note = { t: msg(err) } } render(); return }
   if (t.closest('[data-pqa-code]')) { if (window.PQLock) window.PQLock.changeCode(); return }
-  if (t.closest('[data-pqa-out]')) { await push().catch(() => {}); await signOut(auth); return }   // onAuthStateChanged removes it from this device
+  if (t.closest('[data-pqa-out]')) { await push().catch(() => {}); try { sessionStorage.setItem('pq.signout', '1') } catch (e) {} await signOut(auth); return }   // onAuthStateChanged removes it from this device
   if (t.closest('[data-pqa-google]')) {
     const pr = new GoogleAuthProvider(); note = null;
     try { await signInWithPopup(auth, pr) }
@@ -287,7 +293,7 @@ window.PQCloud = {
   displayName() { return nameOf(user) },
   login: (kind, v, forgot) => login(kind, kind === 'google' ? undefined : v, forgot),
   resetPassword: email => sendPasswordResetEmail(auth, email),
-  signOut: () => signOut(auth),
+  signOut: () => { try { sessionStorage.setItem('pq.signout', '1') } catch (e) {} return signOut(auth) },
   savePin: pin => user ? setDoc(doc(db, 'users', user.uid), { pin }, { merge: true }) : Promise.reject(new Error('signed out')),
   errorText: e => msg(e),
   get user() { return user }, get status() { return status },
