@@ -123,8 +123,8 @@ async function onSignedIn(au) {
       applyRemote(r.data || {});
       putMeta({ uid: u.uid, t: r.updatedAt || 0, synced: r.updatedAt || 0 });
       status = 'synced'; emit();
-      if (changed) reloadOnce();
-      try { sessionStorage.removeItem('pq.cloud.reload') } catch (e) {}
+      if (changed) reloadOnce();   // at most one reload: the guard is cleared only on a load that needed none
+      else try { sessionStorage.removeItem('pq.cloud.reload') } catch (e) {}
     } else {
       m.uid = u.uid; putMeta(m);                       // first sign-in: keep what's on this device
       if (!profile().name && u.displayName) setProfile({ name: u.displayName });
