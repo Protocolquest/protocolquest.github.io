@@ -2,7 +2,7 @@
    - Every time the site opens it asks: "Type your code to get into Protocol Quest".
      The code decides whose account opens ("Welcome back, Tristan"), so several people can
      share one computer or iPad and nobody lands in someone else's account.
-   - New here (no code yet) → Create an account → choose a 4-digit code.
+   - New here (no code yet) → Create an account → choose a 6-digit code.
    - Locks again after 15 minutes away.
    Sign-in itself (email/password or Google) and syncing live in cloud.js (Firebase). */
 (function () {
@@ -106,30 +106,31 @@
   function cloud() { return window.PQCloud }
   var logo = '<div class="logo">Protocol <span>Quest</span></div>';
   function keypad() {
-    return '<div class="dots' + (note && note.shake ? ' bad' : '') + '">' + [0, 1, 2, 3].map(function (i) { return '<i class="' + (i < pin.length ? 'on' : '') + '"></i>' }).join('') + '</div>' +
+    return '<div class="dots' + (note && note.shake ? ' bad' : '') + '">' + [0, 1, 2, 3, 4, 5].map(function (i) { return '<i class="' + (i < pin.length ? 'on' : '') + '"></i>' }).join('') + '</div>' +
       '<div class="pad">' + ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map(function (k) {
         return k === '' ? '<span></span>' : '<button type="button" data-k="' + k + '" class="' + (k === '⌫' ? 'x' : '') + '" aria-label="' + (k === '⌫' ? 'Delete' : k) + '">' + k + '</button>'
       }).join('') + '</div>';
   }
   function msg() { return note && note.t ? '<div class="' + (note.ok ? 'ok' : 'err') + '">' + esc(note.t) + '</div>' : '' }
-  function withCode() { return A.list().filter(function (a) { return a.h }) }
+  function withCode() { return A.list().filter(function (a) { return a.h && a.c6 }) }
 
   function render() {
     if (!mode) return hide();
     ensure();
     var h = '';
     if (mode === 'lock') {
-      h = logo + '<h2>Type your code to get into Protocol Quest</h2><p>Enter your 4-digit code</p>' + keypad() + msg() +
+      h = logo + '<h2>Type your code to get into Protocol Quest</h2><p>Enter your 6-digit code</p>' + keypad() + msg() +
         (tries >= 3 ? '<button class="btn go" data-a="in">Sign in with your email and password instead</button>' : '') +
         '<button class="btn' + (tries >= 3 ? '' : ' go') + '" data-a="up">New here? Create an account</button>' +
-        '<button class="lnk" data-a="in">First time on this device? Sign in with your email</button><br><button class="lnk" data-a="forgot">Forgot your code?</button>';
+        '<button class="lnk" data-a="forgot">Forgot your code? Sign in with your email and password</button>' +
+        (cloudOk === false ? '<p style="margin-top:14px">Can\'t reach the sign-in server right now.</p><button class="lnk" data-a="guest">Continue without saving</button>' : '');
     } else if (mode === 'choose') {
       h = logo + '<h2>Which account is yours?</h2>' + choices.map(function (a) { return '<button class="btn" data-pick="' + esc(a.uid) + '">' + esc(a.name || 'Account') + '</button>' }).join('');
     } else if (mode === 'hello') {
       h = logo + '<div class="hi">Welcome back, <span>' + esc(note && note.name || '') + '</span></div>';
     } else if (mode === 'setpin' || mode === 'confirm') {
-      h = logo + '<h2>' + (mode === 'setpin' ? 'Choose a 4-digit code' : 'Enter it again') + '</h2><p>' +
-        (mode === 'setpin' ? 'You\'ll type this every time you open Protocol Quest. It\'s how the site knows it\'s you, so nobody else lands in your account.' : 'Type the same code to confirm it.') + '</p>' + keypad() + msg();
+      h = logo + '<h2>' + (mode === 'setpin' ? 'Choose a 6-digit code' : 'Enter it again') + '</h2><p>' +
+        (mode === 'setpin' ? 'This is how you get in every time, on any phone or computer. Keep it to yourself: anyone with your code can open your account.' : 'Type the same code to confirm it.') + '</p>' + keypad() + msg();
     } else if (mode === 'welcome') {
       h = logo + '<h2>Create an account to save your progress</h2><p>Your XP, streaks and study progress are saved to your account and follow you to any device. You\'ll pick a 4-digit code to get in.</p>' +
         '<button class="btn go" data-a="up">Create an account</button><button class="btn" data-a="in">I already have an account</button>' + msg() +
@@ -137,7 +138,7 @@
     } else if (mode === 'up' || mode === 'in' || mode === 'reset') {
       var up = mode === 'up', rs = mode === 'reset';
       h = logo + '<h2>' + (up ? 'Create your account' : rs ? 'Reset your password' : 'Sign in') + '</h2>' +
-        (up ? '<p>Your email and password are your account. We\'ll email you a link to confirm your email. Next you\'ll choose a 4-digit code, and that code is what you\'ll type to get in each time.</p>' :
+        (up ? '<p>Your email and password are your account. We\'ll email you a link to confirm your email. Next you\'ll choose a 6-digit code, and that code is what you\'ll type to get in each time, on any device. Your email and password are only the backup.</p>' :
          rs ? '<p>We\'ll email you a link to set a new password. Then sign in here and you can choose a new code too.</p>' :
          '<p>Use the email and password for your account.</p>') +
         '<form data-f="' + mode + '">' +
@@ -151,7 +152,7 @@
         (mode === 'in' ? '<button class="lnk" data-a="reset">Forgot your password too?</button><br>' : '') +
         '<button class="lnk" data-a="back">Back</button>';
     } else if (mode === 'after') {
-      h = logo + '<h2>You\'re signed in' + (note && note.name ? ', ' + esc(note.name) : '') + '</h2><p>Keep your 4-digit code, or choose a new one?</p>' +
+      h = logo + '<h2>You\'re signed in' + (note && note.name ? ', ' + esc(note.name) : '') + '</h2><p>Keep your 6-digit code, or choose a new one?</p>' +
         '<button class="btn go" data-a="keep">Keep my code</button><button class="btn" data-a="newcode">Choose a new code</button>';
     } else if (mode === 'wait') {
       h = logo + '<p style="margin-top:18px">Loading your account…</p>';
@@ -160,14 +161,15 @@
     if (note && note.shake) note.shake = false;
   }
   function show(m, n) { mode = m; note = n || null; pin = ''; render() }
-  function home() { show(withCode().length ? 'lock' : 'welcome') }
+  function home() { show('lock') }
 
-  function enter(acct) {   // the right code was typed for this account
+  function enter(acct, code) {   // the right code was typed for this account
     tries = 0;
     var c = cloud();
-    if (acct.relink && !(c && c.user && c.user.uid === acct.uid)) {   // code is right, but this browser lost the sign-in
+    if (acct.relink && !(c && c.uid === acct.uid)) {   // code is right, but this browser lost the sign-in: sign in again with the code
+      if (c && c.codeLogin && code) { show('wait'); return c.codeLogin(code).catch(function (err) { show('lock', { t: c.errorText(err) }) }) }
       A.switchTo(acct.uid);
-      return show('in', { ok: 1, relink: 1, email: acct.email || '', t: 'Code accepted. This browser lost your sign-in, so enter your password once to reconnect. After that your code works again.' });
+      return show('in', { ok: 1, relink: 1, email: acct.email || '', t: 'Code accepted, but this browser lost your sign-in. Enter your password once to reconnect.' });
     }
     var switching = A.active() !== acct.uid;
     A.switchTo(acct.uid); A.markUnlocked(acct.uid);
@@ -176,23 +178,28 @@
   }
   function digit(k) {
     if (k === '⌫') { pin = pin.slice(0, -1); return render() }
-    if (pin.length >= 4) return;
+    if (pin.length >= 6) return;
     if (mode === 'lock' && Date.now() < lockUntil) return show('lock', { t: 'Too many wrong codes. Wait ' + Math.ceil((lockUntil - Date.now()) / 1000) + ' seconds.' });
     pin += k; render();
-    if (pin.length < 4) return;
+    if (pin.length < 6) return;
     var p = pin;
     if (mode === 'lock') {
       var accts = withCode();
       Promise.all(accts.map(function (a) { return hash(p, a.salt) })).then(function (hs) {
         var m = accts.filter(function (a, i) { return hs[i] === a.h });
-        if (m.length === 1) return enter(m[0]);
+        if (m.length === 1) return enter(m[0], p);
         if (m.length > 1) { choices = m; return show('choose') }
+        var c = cloud();
+        if (c && c.codeLogin) {   // not saved on this device: ask the server which account the code opens
+          show('wait');
+          return c.codeLogin(p).catch(function (err) { tries++; show('lock', { t: err && err.code === 'pq/no-code' ? (tries >= 3 ? 'Still not matching. You can sign in with your email and password instead.' : 'That code doesn\'t match an account.') : c.errorText(err), shake: true }) });
+        }
         tries++;
         if (tries % 5 === 0) { lockUntil = Date.now() + 30000; return show('lock', { t: 'Too many wrong codes. Wait 30 seconds, or sign in with your password.', shake: true }) }
         show('lock', { t: tries >= 3 ? 'Still not matching. You can sign in with your password instead.' : 'That code doesn\'t match an account on this device.', shake: true });
       });
     } else if (mode === 'setpin') {
-      var c = cloud(), me = c && c.user && c.user.uid;
+      var c = cloud(), me = c && c.uid;
       var others = withCode().filter(function (a) { return a.uid !== me });
       Promise.all(others.map(function (a) { return hash(p, a.salt) })).then(function (hs) {
         if (others.some(function (a, i) { return hs[i] === a.h })) return show('setpin', { t: 'Someone on this device already uses that code. Pick a different one.', shake: true });
@@ -202,10 +209,17 @@
       if (p !== first) return show('setpin', { t: 'The codes didn\'t match. Try again.', shake: true });
       var s = newSalt();
       hash(p, s).then(function (h) {
-        var c = cloud(), u = c && c.user; if (!u) return home();
-        var acct = A.upsert({ uid: u.uid, h: h, salt: s, name: c.displayName() });
-        c.savePin({ h: h, salt: s }).catch(function () {});
-        A.markUnlocked(u.uid); show('hello', { name: acct.name || '' }); setTimeout(hide, 900);
+        var c = cloud(), uid = c && c.uid; if (!uid) return home();
+        var pinRec = { h: h, salt: s, c6: 1 };
+        show('wait');
+        var done = function () {
+          var acct = A.upsert({ uid: uid, h: h, salt: s, c6: 1, name: c.displayName() });
+          A.markUnlocked(uid); show('hello', { name: acct.name || '' }); setTimeout(hide, 900);
+        };
+        c.setCode(p, pinRec).then(done, function (err) {
+          if (err && err.code === 'pq/code-taken') return show('setpin', { t: c.errorText(err), shake: true });
+          c.savePin(pinRec).catch(function () {}); done();   // server not ready: the code still works on this device
+        });
       });
     }
   }
@@ -218,7 +232,7 @@
     var act = a.getAttribute('data-a'), c = cloud();
     if (act === 'up' || act === 'in' || act === 'reset') return show(act);
     if (act === 'back') return home();
-    if (act === 'keep') { var c0 = cloud(); if (c0 && c0.user) A.markUnlocked(c0.user.uid); return hide() }
+    if (act === 'keep') { var c0 = cloud(); if (c0 && c0.uid) A.markUnlocked(c0.uid); return hide() }
     if (act === 'newcode') return show('setpin');
     if (act === 'guest') { A.markUnlocked('guest'); return hide() }
     if (act === 'forgot') return show('in', { ok: 1, t: 'Sign in with your email and password (or Google), then you\'ll choose a new code.', forgot: 1 });
@@ -253,13 +267,13 @@
     onAuth: function (u, remotePin, fresh) {
       if (!u) { if (A.unlocked() !== 'guest' && !(mode === 'up' || mode === 'in' || mode === 'reset')) home(); return }
       var acct = A.upsert({ uid: u.uid, name: u.name || (A.find(u.uid) || {}).name || '' });
-      if (remotePin && remotePin.h && !acct.h) acct = A.upsert({ uid: u.uid, h: remotePin.h, salt: remotePin.salt });
-      if (!acct.h || fresh === 'forgot') return show('setpin');
+      if (remotePin && remotePin.h && remotePin.c6 && !acct.c6) acct = A.upsert({ uid: u.uid, h: remotePin.h, salt: remotePin.salt, c6: 1 });
+      if (!acct.h || !acct.c6 || fresh === 'forgot') return show('setpin');
       if (fresh === 'in') { A.markUnlocked(u.uid); return show('after', { name: acct.name }) }
       if (fresh) { A.markUnlocked(u.uid); show('hello', { name: acct.name }); return setTimeout(hide, 900) }
       if (A.unlocked() === u.uid) hide(); else if (mode !== 'lock' && mode !== 'hello') home();
     },
-    cloudFailed: function () { cloudOk = false; if (mode === 'welcome' || mode === 'wait') home() },
+    cloudFailed: function () { cloudOk = false; if (mode === 'welcome' || mode === 'wait' || mode === 'lock') home() },
     changeCode: function () { show('setpin') }
   };
 
@@ -269,8 +283,8 @@
     if (rget(SS, 'pq.fresh')) show('wait');
     else if (withCode().length) show('lock');
     else if (A.active()) show('wait');
-    else show('welcome');
-    setTimeout(function () { if (!window.PQCloud) { cloudOk = false; if (mode === 'wait' || mode === 'welcome') home() } }, 8000);
+    else show('lock');
+    setTimeout(function () { if (!window.PQCloud) { cloudOk = false; if (mode === 'wait' || mode === 'welcome' || mode === 'lock') home() } }, 8000);
   }
   if (needGate()) { addCss(); document.documentElement.classList.add('pqgate') }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);

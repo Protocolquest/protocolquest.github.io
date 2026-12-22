@@ -5,9 +5,9 @@
    Streets, page games) keeps working offline exactly as before. */
 import { initializeApp, getApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { getAuth, initializeAuth, browserLocalPersistence, indexedDBLocalPersistence, browserPopupRedirectResolver, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
-  updateProfile, sendPasswordResetEmail, sendEmailVerification, signOut, GoogleAuthProvider, signInWithPopup, signInWithRedirect }
+  updateProfile, sendPasswordResetEmail, deleteUser, sendEmailVerification, signOut, GoogleAuthProvider, signInWithPopup, signInWithRedirect }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, collection, query, where, orderBy, limit, getDocs }
+import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, query, where, orderBy, limit, getDocs }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -19,7 +19,7 @@ const firebaseConfig = {
   appId: "1:116793203456:web:f07398ac8ff7d3a2c571e5"
 };
 /* Each account on this device gets its own Firebase app instance, so several people can stay
-   signed in on one shared device; the 4-digit code (lock.js) picks whose account is open. */
+   signed in on one shared device; the 6-digit code (lock.js) picks whose account is open. */
 const ACC = window.PQAcct;
 const appFor = name => { try { return getApp(name) } catch (e) { return initializeApp(firebaseConfig, name) } };
 const activeAcct = ACC && ACC.active() ? ACC.find(ACC.active()) : null;
@@ -38,8 +38,17 @@ const getMeta = () => { try { return JSON.parse(rawGet(META) || '{}') } catch (e
 function rawGet(k) { try { return ls.getItem(k) } catch (e) { return null } }
 const putMeta = m => { try { rawSet.call(ls, META, JSON.stringify(m)) } catch (e) {} };
 
-let user = null, status = 'local', timer = null, busy = false, pending = false, applying = false;
+let user = null, mainUid = null, status = 'local', timer = null, busy = false, pending = false, applying = false;
 const listeners = new Set();
+const UID = () => mainUid || (user && user.uid);   // the account's real id, also when signed in with a code
+/* ---------- 6-digit code sign-in ----------
+   Each code is its own small sign-in (a hidden email made from the code). claims/{codeId} says which
+   account that code opens; Firestore rules let it read and write only that account. */
+const CODE_DOMAIN = '@pq-codes.example.com';
+const viaCode = u => !!(u && u.email && u.email.endsWith(CODE_DOMAIN));
+async function sha(t) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join('') }
+async function codeCred(code) { return { email: 'c' + (await sha('protocolquest-code:' + code)).slice(0, 32) + CODE_DOMAIN, pw: 'pq-' + code + '-code' } }
+async function mainOf(u, d) { if (!viaCode(u)) return u.uid; const s = await getDoc(doc(d, 'claims', u.uid)); return s.exists() ? s.data().main : null }
 const emit = () => listeners.forEach(f => { try { f() } catch (e) {} });
 
 /* notice every progress write made by any page */
@@ -76,8 +85,8 @@ async function push() {
   busy = true; pending = false;
   try {
     const now = Date.now();
-    await setDoc(doc(db, 'users', user.uid), { data: snapshotLocal(), updatedAt: now }, { merge: true });
-    const m = getMeta(); m.uid = user.uid; m.synced = now; if (!m.t || m.t > now) m.t = now; putMeta(m);
+    await setDoc(doc(db, 'users', UID()), { data: snapshotLocal(), updatedAt: now }, { merge: true });
+    const m = getMeta(); m.uid = UID(); m.synced = now; if (!m.t || m.t > now) m.t = now; putMeta(m);
     await pushBoard();
     status = 'synced';
   } catch (e) { status = 'error'; pending = true; clearTimeout(timer); timer = setTimeout(push, 15000) }
@@ -88,7 +97,7 @@ async function pushBoard() {
   let s = {}; try { s = JSON.parse(rawGet('pq.state') || '{}') } catch (e) {}
   const p = profile(); const xp = Math.round(s.xp || 0);
   const live = s.last === dayStr(0) || s.last === dayStr(-1);
-  await setDoc(doc(db, 'board', user.uid), {
+  await setDoc(doc(db, 'board', UID()), {
     name: String(p.name || user.displayName || 'Medic').slice(0, 30),
     crew: crewOf(p).crew, crewKey: crewOf(p).key,
     xp, level: levelOf(xp), streak: live ? (s.streak || 0) : 0, updatedAt: Date.now()
@@ -97,8 +106,9 @@ async function pushBoard() {
 
 let fresh = null;   // 'in' | 'up' | 'forgot' when the person just signed in on the code screen
 try { fresh = sessionStorage.getItem('pq.fresh'); sessionStorage.removeItem('pq.fresh') } catch (e) {}
-async function onSignedIn(u) {
-  if (ACC) ACC.upsert({ uid: u.uid, relink: 0, email: u.email || '' });
+async function onSignedIn(au) {
+  const u = { uid: UID(), displayName: au.displayName, email: viaCode(au) ? '' : au.email };
+  if (ACC) ACC.upsert(Object.assign({ uid: u.uid, relink: 0 }, u.email ? { email: u.email } : {}));
   const m = getMeta();
   if (m.uid && m.uid !== u.uid) { clearLocal(); m.t = 0 }   // safety: never mix two people's progress
   status = 'syncing'; emit();
@@ -131,10 +141,17 @@ function lockAuth(u, pin) {
   L.onAuth({ uid: u.uid, name: nameOf(u) }, pin || null, fresh);
   fresh = null;
 }
-onAuthStateChanged(auth, u => {
-  const was = user; user = u;
-  if (u) { if (ACC) { ACC.upsert({ uid: u.uid, app: app.name }); if (!ACC.active()) ACC.setActive(u.uid) } onSignedIn(u) }
-  else {
+onAuthStateChanged(auth, async u => {
+  const was = user;
+  if (u) {
+    let main = null; try { main = await mainOf(u, db) } catch (e) { main = viaCode(u) ? (activeAcct && activeAcct.uid) : u.uid }
+    if (!main) { try { sessionStorage.setItem('pq.signout', '1') } catch (e) {} await signOut(auth); return }   // that code was replaced
+    user = u; mainUid = main;
+    if (ACC) { ACC.upsert({ uid: main, app: app.name }); if (!ACC.active()) ACC.setActive(main) }
+    onSignedIn(u); emit(); return
+  }
+  user = null; mainUid = null;
+  {
     status = 'local';
     let meant = false; try { meant = !!sessionStorage.getItem('pq.signout'); sessionStorage.removeItem('pq.signout') } catch (e) {}
     const me = ACC && ACC.active() && activeAcct ? ACC.find(ACC.active()) : null;
@@ -172,9 +189,50 @@ async function login(kind, v, forgot) {
   location.reload();
 }
 
+async function codeLogin(code) {
+  const slot = 'pq-' + Math.random().toString(36).slice(2, 10);
+  const ap = appFor(slot), a2 = authFor(ap);
+  const k = await codeCred(code);
+  let cred;
+  try { cred = await signInWithEmailAndPassword(a2, k.email, k.pw) }
+  catch (e) { if (e.code === 'auth/invalid-credential' || e.code === 'auth/user-not-found' || e.code === 'auth/wrong-password') { const x = new Error('nocode'); x.code = 'pq/no-code'; throw x } throw e }
+  const main = await mainOf(cred.user, getFirestore(ap));
+  if (!main) { await signOut(a2); const x = new Error('nocode'); x.code = 'pq/no-code'; throw x }
+  if (ACC) {
+    const had = ACC.active();
+    if (had && had !== main) { ACC.stashActive(); ACC.restore(main) }
+    ACC.upsert({ uid: main, app: slot, relink: 0 }); ACC.setActive(main);
+  }
+  try { sessionStorage.setItem('pq.fresh', 'code') } catch (e) {}
+  location.reload();
+}
+/* make this code open the signed-in account on any device; replaces the old code */
+async function setCode(code, pin) {
+  if (!user) throw new Error('signed out');
+  const M = UID(), k = await codeCred(code);
+  const slot = 'pqc-' + Math.random().toString(36).slice(2, 10), ap = appFor(slot), a2 = authFor(ap), d2 = getFirestore(ap);
+  let cu;
+  try { cu = (await createUserWithEmailAndPassword(a2, k.email, k.pw)).user }
+  catch (e) {
+    if (e.code !== 'auth/email-already-in-use') throw e;
+    cu = (await signInWithEmailAndPassword(a2, k.email, k.pw)).user;
+    const s = await getDoc(doc(d2, 'claims', cu.uid));
+    if (s.exists() && s.data().main !== M) { await signOut(a2); const x = new Error('taken'); x.code = 'pq/code-taken'; throw x }
+  }
+  await signOut(a2).catch(() => {});
+  const me = await getDoc(doc(db, 'users', M)).catch(() => null);
+  const old = me && me.exists() ? me.data().codeAcct : null;
+  await setDoc(doc(db, 'claims', cu.uid), { main: M });
+  if (old && old !== cu.uid) await deleteDoc(doc(db, 'claims', old)).catch(() => {});   // the old code stops working
+  await setDoc(doc(db, 'users', M), { pin, codeAcct: cu.uid }, { merge: true });
+}
+
 function setProfile(p) { const cur = profile(); rawSet.call(ls, 'pq.profile', JSON.stringify(Object.assign(cur, p))); const m = getMeta(); m.t = Date.now(); putMeta(m); schedule(300) }
 
 const ERR = {
+  'pq/no-code': 'That code doesn\'t match an account.',
+  'pq/code-taken': 'That code is already taken. Pick a different one.',
+  'permission-denied': 'Code sign-in isn\'t switched on in Firebase yet (Firestore rules).',
   'auth/invalid-email': 'That email address doesn\'t look right.',
   'auth/invalid-credential': 'Wrong email or password.',
   'auth/wrong-password': 'Wrong email or password.',
@@ -231,11 +289,11 @@ function accountHTML() {
   const p = profile();
   const st = { synced: ['#3ddc84', 'Synced'], syncing: ['#ffd23f', 'Syncing…'], error: ['#ff5a6a', 'Saved on this device — will sync when back online'], local: ['#a6addb', 'Saved on this device'] }[status] || ['#a6addb', ''];
   return `<div class="pqa"><h3>${esc(p.name || user.displayName || 'Your account')}</h3>
-   <p><span class="dot" style="background:${st[0]}"></span>${st[1]} · ${esc(user.email || '')}</p>
+   <p><span class="dot" style="background:${st[0]}"></span>${st[1]} · ${viaCode(user) ? 'Signed in with your code' : esc(user.email || '')}</p>
    <form class="f" data-pqa="prof"><input name="name" placeholder="Display name" maxlength="30" value="${esc(p.name || user.displayName || '')}"><div class="r" style="margin-top:0"><select name="station" style="flex:1">${['<option value="">Station…</option>', ...STATIONS.map(x => `<option value="${x}" ${p.station === x ? 'selected' : ''}>Station ${x}</option>`)].join('')}</select>
    <select name="shift" style="flex:1">${['<option value="">Shift…</option>', ...SHIFTS.map(x => `<option value="${x}" ${p.shift === x ? 'selected' : ''}>${x} shift</option>`)].join('')}</select></div>
-   <div class="r"><button class="go">Save</button><button type="button" data-pqa-code>Change my 4-digit code</button></div></form>
-   ${user.emailVerified || (user.providerData || []).some(x => x.providerId === 'google.com') ? '<p>✓ Email verified</p>' : '<p>Your email isn\'t verified yet. Check your inbox for the link, so you can always reset your password.</p><div class="r"><button type="button" data-pqa-verify>Send the link again</button></div>'}
+   <div class="r"><button class="go">Save</button><button type="button" data-pqa-code>Change my 6-digit code</button></div></form>
+   ${viaCode(user) || user.emailVerified || (user.providerData || []).some(x => x.providerId === 'google.com') ? '<p>✓ Email verified</p>' : '<p>Your email isn\'t verified yet. Check your inbox for the link, so you can always reset your password.</p><div class="r"><button type="button" data-pqa-verify>Send the link again</button></div>'}
    ${note ? `<div class="${note.ok ? 'ok' : 'err'}">${esc(note.t)}</div>` : ''}
    <div class="r"><button type="button" data-pqa-out>Sign out of this device</button></div>
    <p>Signing out only removes your account from this device. Your progress stays saved in your account.</p>
@@ -256,7 +314,7 @@ async function loadBoard() {
         : query(collection(db, 'board'), where('crewKey', '>=', 's' + pr.station + '-'), where('crewKey', '<=', 's' + pr.station + '-~'), limit(200)))).docs;
     } else rows = (await getDocs(query(collection(db, 'board'), orderBy('xp', 'desc'), limit(50)))).docs;
     const list = rows.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => b.xp - a.xp);
-    el.innerHTML = list.length ? list.map((r, i) => `<div class="row ${r.id === user.uid ? 'me' : ''}"><span class="rk">${i + 1}</span><span>${esc(r.name)}<small>${esc(PQ_RANKS[Math.min(r.level - 1, PQ_RANKS.length - 1)])} · Lv ${r.level}${boardTab === 'all' && r.crew ? ' · ' + esc(r.crew) : ''}</small></span><span>${(r.xp || 0).toLocaleString()} XP<small>🔥 ${r.streak || 0}</small></span></div>`).join('') : '<p>No one here yet.</p>';
+    el.innerHTML = list.length ? list.map((r, i) => `<div class="row ${r.id === UID() ? 'me' : ''}"><span class="rk">${i + 1}</span><span>${esc(r.name)}<small>${esc(PQ_RANKS[Math.min(r.level - 1, PQ_RANKS.length - 1)])} · Lv ${r.level}${boardTab === 'all' && r.crew ? ' · ' + esc(r.crew) : ''}</small></span><span>${(r.xp || 0).toLocaleString()} XP<small>🔥 ${r.streak || 0}</small></span></div>`).join('') : '<p>No one here yet.</p>';
   } catch (e) { el.innerHTML = '<p>Can\'t load the leaderboard right now.</p>' }
 }
 let mounted = null;
@@ -294,7 +352,9 @@ window.PQCloud = {
   login: (kind, v, forgot) => login(kind, kind === 'google' ? undefined : v, forgot),
   resetPassword: email => sendPasswordResetEmail(auth, email),
   signOut: () => { try { sessionStorage.setItem('pq.signout', '1') } catch (e) {} return signOut(auth) },
-  savePin: pin => user ? setDoc(doc(db, 'users', user.uid), { pin }, { merge: true }) : Promise.reject(new Error('signed out')),
+  savePin: pin => user ? setDoc(doc(db, 'users', UID()), { pin }, { merge: true }) : Promise.reject(new Error('signed out')),
+  setCode, codeLogin,
+  get uid() { return UID() },
   errorText: e => msg(e),
   get user() { return user }, get status() { return status },
   onChange(f) { listeners.add(f); return () => listeners.delete(f) },
