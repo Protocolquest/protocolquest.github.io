@@ -1,5 +1,302 @@
 [
-{"id":"metoprolol","name":"Metoprolol","brand":"Lopressor (tartrate) · Toprol-XL (succinate, extended release)","cls":"Beta blocker (beta-1 selective)","uses":["High blood pressure","Angina (chest pain)","Heart failure (Toprol-XL)","After a heart attack","Commonly used to control heart rate in atrial fibrillation"],"how":"Blocks beta-1 receptors in the heart, which slows the heart rate and lowers the force of contraction and blood pressure.","watch":["Bradycardia","Hypotension","Dizziness and fatigue","Worsening heart failure","Stopping it suddenly can cause rebound fast heart rate or chest pain"],"ems":["May blunt the fast heart rate you'd expect with bleeding, shock or sepsis","Overdose causes bradycardia and hypotension"],"cfd":[{"t":"Pediatric Bradycardia pearls: suspected beta-blocker overdose → Pediatric Overdose / Toxic Ingestion protocol","p":139}],"src":["https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=metoprolol"]},
-{"id":"apixaban","name":"Apixaban","brand":"Eliquis","cls":"Anticoagulant (direct factor Xa inhibitor)","uses":["Lower stroke risk in atrial fibrillation (not caused by a valve problem)","Treat DVT and PE","Prevent DVT/PE after hip or knee replacement"],"how":"Blocks clotting factor Xa, so the body makes less thrombin and forms clots more slowly.","watch":["Bleeding: GI, urinary, nosebleeds, heavy bruising","Bleeding inside the skull after even minor head trauma","Usually taken twice a day"],"ems":["Ask about blood thinners on every fall and head injury","Bleeding is harder to stop, so direct pressure and hemorrhage control matter more"],"cfd":[{"t":"Gastric Tube procedure: caution in patients on anticoagulants","p":58}],"src":["https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=apixaban"]},
-{"id":"sildenafil","name":"Sildenafil","brand":"Viagra (erectile dysfunction) · Revatio (pulmonary hypertension)","cls":"PDE-5 inhibitor","uses":["Erectile dysfunction","Pulmonary arterial hypertension (Revatio)"],"how":"Blocks the PDE-5 enzyme so cGMP builds up, relaxing smooth muscle and widening blood vessels.","watch":["Headache and flushing","Hypotension","Dangerous blood pressure drop when combined with nitrates"],"ems":["Always ask about erectile dysfunction drugs before nitroglycerin, and ask women too, since Revatio is used for pulmonary hypertension"],"cfd":[{"t":"Drug Formulary, Nitroglycerin contraindication: recent use of erectile dysfunction drugs in the last 24 hours","p":192}],"src":["https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=sildenafil"]}
+ {
+  "id": "metoprolol",
+  "name": "Metoprolol",
+  "brand": "Lopressor (tartrate) · Toprol-XL (succinate, extended release)",
+  "cls": "Beta blocker (beta-1 selective)",
+  "uses": [
+   "High blood pressure",
+   "Angina (chest pain)",
+   "Heart failure (Toprol-XL)",
+   "After a heart attack",
+   "Commonly used to control heart rate in atrial fibrillation"
+  ],
+  "how": "Blocks beta-1 receptors in the heart, which slows the heart rate and lowers the force of contraction and blood pressure.",
+  "watch": [
+   "Bradycardia",
+   "Hypotension",
+   "Dizziness and fatigue",
+   "Worsening heart failure",
+   "Stopping it suddenly can cause rebound fast heart rate or chest pain"
+  ],
+  "ems": [
+   "May blunt the fast heart rate you'd expect with bleeding, shock or sepsis",
+   "Overdose causes bradycardia and hypotension"
+  ],
+  "cfd": [
+   {
+    "t": "Pediatric Bradycardia pearls: suspected beta-blocker overdose → Pediatric Overdose / Toxic Ingestion protocol",
+    "p": 139
+   }
+  ],
+  "src": [
+   "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=metoprolol"
+  ]
+ },
+ {
+  "id": "apixaban",
+  "name": "Apixaban",
+  "brand": "Eliquis",
+  "cls": "Anticoagulant (direct factor Xa inhibitor)",
+  "uses": [
+   "Lower stroke risk in atrial fibrillation (not caused by a valve problem)",
+   "Treat DVT and PE",
+   "Prevent DVT/PE after hip or knee replacement"
+  ],
+  "how": "Blocks clotting factor Xa, so the body makes less thrombin and forms clots more slowly.",
+  "watch": [
+   "Bleeding: GI, urinary, nosebleeds, heavy bruising",
+   "Bleeding inside the skull after even minor head trauma",
+   "Usually taken twice a day"
+  ],
+  "ems": [
+   "Ask about blood thinners on every fall and head injury",
+   "Bleeding is harder to stop, so direct pressure and hemorrhage control matter more"
+  ],
+  "cfd": [
+   {
+    "t": "Gastric Tube procedure: caution in patients on anticoagulants",
+    "p": 58
+   }
+  ],
+  "src": [
+   "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=apixaban"
+  ]
+ },
+ {
+  "id": "sildenafil",
+  "name": "Sildenafil",
+  "brand": "Viagra (erectile dysfunction) · Revatio (pulmonary hypertension)",
+  "cls": "PDE-5 inhibitor",
+  "uses": [
+   "Erectile dysfunction",
+   "Pulmonary arterial hypertension (Revatio)"
+  ],
+  "how": "Blocks the PDE-5 enzyme so cGMP builds up, relaxing smooth muscle and widening blood vessels.",
+  "watch": [
+   "Headache and flushing",
+   "Hypotension",
+   "Dangerous blood pressure drop when combined with nitrates"
+  ],
+  "ems": [
+   "Always ask about erectile dysfunction drugs before nitroglycerin, and ask women too, since Revatio is used for pulmonary hypertension"
+  ],
+  "cfd": [
+   {
+    "t": "Drug Formulary, Nitroglycerin contraindication: recent use of erectile dysfunction drugs in the last 24 hours",
+    "p": 192
+   }
+  ],
+  "src": [
+   "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=sildenafil"
+  ]
+ },
+ {
+  "id": "quetiapine",
+  "name": "Quetiapine",
+  "brand": "Seroquel · Seroquel XR (extended release)",
+  "cls": "Atypical antipsychotic",
+  "uses": [
+   "Schizophrenia",
+   "Bipolar I mania",
+   "Bipolar depression",
+   "Add-on treatment for major depression (Seroquel XR)",
+   "Commonly prescribed at low doses for sleep (off-label)"
+  ],
+  "how": "Blocks dopamine (D2) and serotonin (5-HT2A) receptors in the brain. It also blocks histamine and alpha-1 receptors, which is why it is so sedating and drops blood pressure.",
+  "watch": [
+   "Sedation",
+   "Orthostatic hypotension and dizziness",
+   "Fast heart rate",
+   "Weight gain and high blood sugar",
+   "Neuroleptic malignant syndrome (fever, rigid muscles, altered mental status)",
+   "Tardive dyskinesia",
+   "Boxed warning: higher risk of death in elderly patients with dementia, and suicidal thoughts in young people"
+  ],
+  "ems": [
+   "Overdose causes sedation, hypotension and tachycardia; large overdoses can cause respiratory depression and QT prolongation",
+   "Tells you the patient likely has schizophrenia or bipolar disorder"
+  ],
+  "cfd": [
+   {
+    "t": "Overdose / Toxic Ingestion",
+    "p": 109
+   },
+   {
+    "t": "Acute Mental Health Crisis Transport: history includes behavioral health medications",
+    "p": 98
+   }
+  ],
+  "src": [
+   "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=quetiapine"
+  ]
+ },
+ {
+  "id": "prazosin",
+  "name": "Prazosin",
+  "brand": "Minipress",
+  "cls": "Alpha-1 blocker",
+  "uses": [
+   "High blood pressure",
+   "Commonly prescribed for PTSD nightmares (off-label)"
+  ],
+  "how": "Blocks alpha-1 receptors on blood vessels so they relax and widen, which lowers blood pressure.",
+  "watch": [
+   "First-dose syncope: fainting 30 to 90 minutes after the first dose, a dose increase, or adding another BP med",
+   "Orthostatic hypotension and dizziness",
+   "Drowsiness",
+   "Priapism (rare)"
+  ],
+  "ems": [
+   "A syncope call soon after starting or increasing prazosin points to the drug; lay the patient flat",
+   "Often seen in veterans and first responders being treated for PTSD"
+  ],
+  "cfd": [],
+  "src": [
+   "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=prazosin"
+  ]
+ },
+ {
+  "id": "lithium",
+  "name": "Lithium carbonate",
+  "brand": "Lithobid (extended release) · generic lithium",
+  "cls": "Mood stabilizer",
+  "uses": [
+   "Bipolar I disorder: acute manic and mixed episodes",
+   "Bipolar I disorder: maintenance"
+  ],
+  "how": "Exactly how it works isn't known. It changes how nerve cells signal and evens out the highs and lows of bipolar disorder.",
+  "watch": [
+   "Boxed warning: lithium toxicity can happen at doses close to the normal dose",
+   "Toxicity is more likely with dehydration, vomiting, diarrhea, heavy sweating, fever, low-salt diets or kidney problems",
+   "Toxicity signs: vomiting, diarrhea, tremor, unsteady gait, confusion, and in severe cases seizures and arrhythmias",
+   "Excessive urination and thirst",
+   "Kidney damage, low thyroid and high calcium with long-term use",
+   "Serotonin syndrome when combined with other serotonin drugs"
+  ],
+  "ems": [
+   "Ask about vomiting, diarrhea and fluid intake; a sick, dehydrated patient on lithium may be toxic",
+   "New confusion, coarse tremor or trouble walking in a lithium patient is a red flag",
+   "Common medicines like NSAIDs, ACE inhibitors and diuretics raise lithium levels"
+  ],
+  "cfd": [
+   {
+    "t": "Overdose / Toxic Ingestion",
+    "p": 109
+   },
+   {
+    "t": "Acute Mental Health Crisis Transport: history includes behavioral health medications",
+    "p": 98
+   }
+  ],
+  "src": [
+   "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=lithium%20carbonate"
+  ]
+ },
+ {
+  "id": "escitalopram",
+  "name": "Escitalopram",
+  "brand": "Lexapro",
+  "cls": "SSRI antidepressant",
+  "uses": [
+   "Major depression (adults and kids 12 and up)",
+   "Generalized anxiety disorder (adults)"
+  ],
+  "how": "Blocks reuptake of serotonin in the brain so more of it stays available, which improves mood and anxiety over several weeks.",
+  "watch": [
+   "Boxed warning: suicidal thoughts and behavior in kids and young adults",
+   "Serotonin syndrome, especially combined with other serotonin drugs (agitation, fever, sweating, tremor, clonus)",
+   "Low sodium (SIADH), mostly in older adults",
+   "Increased bleeding risk, especially with blood thinners or NSAIDs",
+   "QT prolongation",
+   "Seizures (use with caution in seizure history)",
+   "Withdrawal symptoms if stopped suddenly"
+  ],
+  "ems": [
+   "Tells you the patient is being treated for depression or anxiety",
+   "Overdose is usually milder than with older antidepressants (TCAs) but can cause seizures and QT prolongation"
+  ],
+  "cfd": [
+   {
+    "t": "Overdose / Toxic Ingestion",
+    "p": 109
+   },
+   {
+    "t": "Acute Mental Health Crisis Transport: history includes behavioral health medications",
+    "p": 98
+   }
+  ],
+  "src": [
+   "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=escitalopram"
+  ]
+ },
+ {
+  "id": "lamotrigine",
+  "name": "Lamotrigine",
+  "brand": "Lamictal",
+  "cls": "Anticonvulsant / mood stabilizer",
+  "uses": [
+   "Seizures (partial-onset, generalized tonic-clonic, Lennox-Gastaut), age 2 and up",
+   "Bipolar I disorder: maintenance to delay mood episodes"
+  ],
+  "how": "Blocks sodium channels in nerve cells, which calms overactive firing and cuts down release of the excitatory messenger glutamate.",
+  "watch": [
+   "Boxed warning: serious skin rashes including Stevens-Johnson syndrome and TEN, which can be fatal; higher risk in kids, with valproate, or if the dose is raised too fast",
+   "Any new rash should be checked; the drug is usually stopped",
+   "Dizziness, double vision, unsteady gait",
+   "Heart rhythm and conduction problems in patients with certain heart disease",
+   "Seizures can return if it is stopped suddenly"
+  ],
+  "ems": [
+   "A patient on lamotrigine with a new rash, fever, blisters or mouth sores needs evaluation for a serious drug reaction",
+   "Tells you the patient has epilepsy or bipolar disorder; a missed dose can mean a breakthrough seizure"
+  ],
+  "cfd": [
+   {
+    "t": "Acute Mental Health Crisis Transport: history includes behavioral health medications",
+    "p": 98
+   }
+  ],
+  "src": [
+   "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=lamotrigine"
+  ]
+ },
+ {
+  "id": "risperidone",
+  "name": "Risperidone",
+  "brand": "Risperdal · Risperdal Consta (long-acting injection)",
+  "cls": "Atypical antipsychotic",
+  "uses": [
+   "Schizophrenia",
+   "Bipolar I: acute manic or mixed episodes",
+   "Irritability with autism (kids and teens)"
+  ],
+  "how": "Blocks dopamine (D2) and serotonin (5-HT2A) receptors in the brain, which reduces psychosis and mania.",
+  "watch": [
+   "Dystonic reactions and other movement problems (stiffness, restlessness, tremor), more than with most atypicals",
+   "Neuroleptic malignant syndrome (fever, rigid muscles, altered mental status)",
+   "Tardive dyskinesia",
+   "Orthostatic hypotension",
+   "Weight gain and high blood sugar",
+   "High prolactin",
+   "Boxed warning: higher risk of death in elderly patients with dementia"
+  ],
+  "ems": [
+   "Sudden painful muscle spasms (neck twisting, eyes rolling up, tongue thrusting) can be a dystonic reaction",
+   "Tells you the patient likely has schizophrenia, bipolar disorder or autism"
+  ],
+  "cfd": [
+   {
+    "t": "Overdose / Toxic Ingestion: adult dystonic reaction → Benadryl (diphenhydramine) 25 mg IV/IO",
+    "p": 109
+   },
+   {
+    "t": "Acute Mental Health Crisis Transport: history includes behavioral health medications",
+    "p": 98
+   }
+  ],
+  "src": [
+   "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=risperidone"
+  ]
+ }
 ]
