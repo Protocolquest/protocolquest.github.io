@@ -248,6 +248,10 @@ const KEY='fbq_v1';
 const blank=()=>({xp:0,days:[],st:{},runs:[],tests:{},daily:null,opt:{box:'all',scope:'box',input:'type'}});
 let S;try{S=Object.assign(blank(),JSON.parse(localStorage.getItem(KEY))||{})}catch(e){S=blank()}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+/* carry saved stats over to corrected street names */
+(()=>{const RN={"Aspen Dr":"Aspen Ln","Bovell Dr":"E Bovell St","Cresent Springs Dr":"Crescent Springs Blvd","Duman St":"Duman Dr","Giles St":"Giles Ave","Hudson St":"Hudson Ave","Matthew St":"Matthew Dr","Smith St":"Smith Ave","Roundtree St":"Roundtree Dr","Kiowa Lance St":"Kiowa Lance","Lakeview Dr":"Lake View Dr","Lakeview Ct E":"Lake View Ct E","Eller Ave":"E Eller Ave","Malone Ave":"E Malone Ave","E Briar Cir":"Briar Cir E","W Briar Cir":"Briar Cir W","Kiowa Ln":"Kiowa Lance","Peach St":"E Peach St","S Driskell St":"S Driskell Dr"};let ch=0;const has=(b,n)=>FBS.boxes[b]&&FBS.boxes[b].s.some(x=>x.n===n);
+ Object.keys(S.st||{}).forEach(k=>{const i=k.indexOf('|'),b=k.slice(0,i),n=k.slice(i+1),m=RN[n];if(m&&!has(b,n)&&has(b,m)){const o=S.st[k],nk=b+'|'+m;if(S.st[nk]){S.st[nk].a+=o.a;S.st[nk].c+=o.c;S.st[nk].h=S.st[nk].h.concat(o.h).slice(-5)}else S.st[nk]=o;delete S.st[k];ch=1}});
+ if(S.daily&&S.daily.q)S.daily.q.forEach(q=>{if(RN[q[1]]&&!has(q[0],q[1])&&has(q[0],RN[q[1]])){q[1]=RN[q[1]];ch=1}});if(ch)save()})();
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 
 // ---------- data helpers ----------
