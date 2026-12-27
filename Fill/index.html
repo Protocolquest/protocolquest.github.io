@@ -55,6 +55,7 @@ h1{font-size:clamp(24px,4vw,34px);line-height:1.05;margin:0;font-weight:900}
 .note{margin:0 18px 6px;color:var(--mute);font-weight:700;font-size:13.5px}
 .tag{display:inline-block;font-size:11.5px;font-weight:900;border-radius:99px;padding:2px 8px;background:#0b0f26;color:var(--mute);margin-right:6px}
 </style>
+<script src="../App/flag.js"></script>
 <div class="wrap" id="app"></div>
 <div class="dim" id="dim" hidden></div>
 <div class="sheet" id="sheet" hidden><div class="sh"><div style="flex:1"><b id="shT"></b><small id="shS"></small></div><button class="x" id="shX" aria-label="Close">✕</button></div><div id="shF"></div><div class="opts" id="opts"></div></div>
@@ -93,6 +94,7 @@ function open(k){const v=P[k];
  G={k,v,order,num,counts,pos,bank:shuffle(Object.keys(counts)),ans:{},res:null,sel:null};
  $('app').innerHTML=`<button class="back" id="bk">${BACK?'← Back to Protocol Quest':'← All pages'}</button><div class="hd"><div><h1>${esc(v.title)}</h1><div class="sub">${esc(v.sub)}</div></div><div class="prog" id="prog"></div></div><div id="res"></div><div class="page" id="page"><img src="../Pages/${v.img}" alt="${esc(v.title)} page" id="img"></div><p class="sub" style="margin-top:12px">Tap a numbered blank, then pick what goes there. Tap a filled blank to change it.${v.auto?' Answers were read off the page automatically, so a few may have small typos.':''}</p>`;
  $('bk').onclick=()=>{if(BACK){location.href='../index.html'+BACK}else menu()};$('foot').hidden=false;
+ if(window.PQFlag)$('app').appendChild(PQFlag.button({kind:'page',id:'fill:'+k,where:'Fill in the page · book p. '+v.page,title:v.title}));
  const img=$('img');img.complete?draw():img.onload=draw;scrollTo(0,0);
 }
 function grade(){const v=G.v,ok={},miss={};const groups={};
@@ -128,6 +130,7 @@ function sheet(i){G.sel=i;draw();const b=G.v.b[i],a=G.ans[i],posn=G.pos.has(b[6]
   else{const m=G.res.miss[b[6]]||[];f=`<div class="fbk no">Still missing from this section:<br>${m.map(x=>'• '+esc(x)).join('<br>')||esc(b[4])}</div>`}}
  $('shF').innerHTML=f;
  $('opts').innerHTML=G.res?'':G.bank.map(t=>{const left=G.counts[t]-used(t);const cur=a===t;return `<button class="opt ${cur?'cur':''} ${!left&&!cur?'out':''}" data-a="${esc(t)}"><span>${esc(t)}</span>${G.counts[t]>1?`<em>${left} left</em>`:''}${cur?'<em>here · tap to clear</em>':''}</button>`}).join('');
+ if(G.res&&window.PQFlag)$('shF').appendChild(PQFlag.button({kind:'blank',id:'fill:'+G.k+':'+i,where:'Fill in the page · '+G.v.title+' · book p. '+G.v.page,title:'Blank '+G.num[i]+(b[5]?' · '+b[5]:''),detail:'Book answer: '+b[4]+(a!=null?' · I put: '+a:'')}));
  $('sheet').hidden=false;$('dim').hidden=false;$('opts').scrollTop=0}
 function close(){$('sheet').hidden=true;$('dim').hidden=true;if(G)G.sel=null;draw()}
 $('opts').onclick=e=>{const t=e.target.closest('[data-a]');if(!t||!G)return;const a=t.dataset.a,i=G.sel;

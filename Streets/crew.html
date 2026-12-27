@@ -216,6 +216,7 @@ input.txt:focus{border-color:var(--xp)}
   </div>
 </section>
 
+<script src="../App/flag.js"></script>
 <script src="streets.js"></script>
 <script>
 'use strict';
@@ -404,7 +405,7 @@ function reveal(){if(G.phase!=='q')return;G.phase='reveal';clearTimeout(G.timeou
   $('hReveal').hidden=false;$('qFoot').hidden=false;$('toBoard').textContent=G.qi+1>=G.qs.length?'Final results →':'Scoreboard →';
   hostMap(true);
   const ansText=q.kind==='which'?[...q.right].map(b=>'Box '+b).join(' / '):q.s.n;
-  G.players.forEach(p=>p.conn&&p.conn.send({t:'reveal',g:p.ans?p.ans.g:'none',pts:p.last,score:p.score,rank:p.rank,n:G.players.size,streak:p.streak,answer:ansText,box:q.b}))}
+  G.players.forEach(p=>p.conn&&p.conn.send({t:'reveal',g:p.ans?p.ans.g:'none',pts:p.last,score:p.score,rank:p.rank,n:G.players.size,streak:p.streak,answer:ansText,box:q.b,st:q.s.n}))}
 function rankAll(){const L=[...G.players.values()].sort((a,b)=>b.score-a.score);L.forEach((p,i)=>p.rank=i&&L[i-1].score===p.score?L[i-1].rank:i+1);return L}
 $('qSkip').onclick=()=>reveal();
 $('toBoard').onclick=()=>{if(G.qi+1>=G.qs.length)return endGame();board()};
@@ -486,7 +487,8 @@ function setupPMap(b){const cv=$('pcv'),box=$('pmap');PL.view=null;PL.sel=null;
 function showReveal(m){cancelAnimationFrame(PL.raf);PL.q=null;PL.score=m.score;$('pScore').textContent=m.score;
   const t={yes:'Correct!',close:'So close!',no:'Not quite',none:"Time's up"}[m.g];
   const sub=m.g==='close'?`Answer: <b>${esc(m.answer)}</b><br>Check N/S/E/W and St/Dr/Ct. Half points.`:m.g==='yes'?(m.streak>1?`🔥 ${m.streak} in a row`:''):`Answer: <b>${esc(m.answer)}</b>`;
-  body(`<div class="res ${m.g}" style="margin:auto 0;text-align:center"><div>${t}</div><div class="pts">${m.pts?'+'+m.pts:'+0'}</div><div style="font-size:17px;font-weight:600">${sub}</div></div><div class="card" style="text-align:center;font-size:20px;font-weight:800">You're in ${ord(m.rank)} of ${m.n}</div>`)}
+  body(`<div class="res ${m.g}" style="margin:auto 0;text-align:center"><div>${t}</div><div class="pts">${m.pts?'+'+m.pts:'+0'}</div><div style="font-size:17px;font-weight:600">${sub}</div></div><div class="card" style="text-align:center;font-size:20px;font-weight:800">You're in ${ord(m.rank)} of ${m.n}</div>`);
+  if(window.PQFlag&&m.st)$('pBody').appendChild(PQFlag.button({kind:'crew',id:'crew:'+m.box+'|'+m.st,where:'Crew Battle · Box '+m.box,title:m.st,detail:'Answer shown: '+m.answer}))}
 function showEnd(m){cancelAnimationFrame(PL.raf);$('pScore').textContent=m.score;const medal=['🥇','🥈','🥉'][m.rank-1]||'🏁';
   body(`<div style="margin:auto;text-align:center;width:100%"><div style="font-size:72px">${medal}</div><div class="big1">${ord(m.rank)} place</div><p style="font-size:20px;font-weight:800">${m.score} points · ${m.right}/${m.total} right</p>
   <div class="card" style="text-align:left">${m.podium.map((p,i)=>`<div style="display:flex;justify-content:space-between;font-weight:800;padding:4px 0"><span>${i+1}. ${esc(p[0])}</span><span>${p[1]}</span></div>`).join('')}</div>

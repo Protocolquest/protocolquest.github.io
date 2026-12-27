@@ -6,7 +6,7 @@
    - Locks again after 15 minutes away.
    Sign-in itself (email/password or Google) and syncing live in cloud.js (Firebase). */
 (function () {
-  var KEYS = ['pq.state', 'fbq_v1', 'pg.best', 'hz.state', 'pq.age', 'pq.mute', 'pq.profile', 'fbs_crew_name', 'pq.cloud'];
+  var KEYS = ['pq.state', 'fbq_v1', 'pg.best', 'hz.state', 'pq.age', 'pq.mute', 'pq.profile', 'fbs_crew_name', 'pq.flags', 'pq.flagsent', 'pq.cloud'];
   var REG = 'pq.accounts', ACT = 'pq.active', UNL = 'pq.unlocked', AWAY = 15 * 60 * 1000;
   var LS = window.localStorage, SS = window.sessionStorage;
   var rawSet = Storage.prototype.setItem, rawRemove = Storage.prototype.removeItem;

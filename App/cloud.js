@@ -30,7 +30,7 @@ let auth = authFor(app);
 let db = getFirestore(app);
 
 /* localStorage keys that make up one person's progress */
-const KEYS = ['pq.state', 'fbq_v1', 'pg.best', 'hz.state', 'pq.age', 'pq.mute', 'pq.profile', 'fbs_crew_name'];
+const KEYS = ['pq.state', 'fbq_v1', 'pg.best', 'hz.state', 'pq.age', 'pq.mute', 'pq.profile', 'fbs_crew_name', 'pq.flags', 'pq.flagsent'];
 const META = 'pq.cloud';
 const ls = window.localStorage;
 const rawSet = Storage.prototype.setItem, rawRemove = Storage.prototype.removeItem;
@@ -355,6 +355,13 @@ window.PQCloud = {
   savePin: pin => user ? setDoc(doc(db, 'users', UID()), { pin }, { merge: true }) : Promise.reject(new Error('signed out')),
   setCode, codeLogin,
   get uid() { return UID() },
+  /* tickets from the ⚑ buttons (flag.js). Anyone signed in can send; Firestore rules let only the owner read. */
+  flags: {
+    ready: () => !!user && !!UID(), uid: () => UID(), ticket: id => UID() + '_' + id,
+    send: (id, f) => setDoc(doc(db, 'flags', UID() + '_' + id), Object.assign({}, f, { from: UID(), name: String(nameOf(user) || 'Medic').slice(0, 30), crew: crewOf(profile()).crew })),
+    list: async () => (await getDocs(query(collection(db, 'flags'), orderBy('at', 'desc'), limit(300)))).docs.map(d => Object.assign({}, d.data(), { doc: d.id })),
+    remove: docId => deleteDoc(doc(db, 'flags', docId))
+  },
   errorText: e => msg(e),
   get user() { return user }, get status() { return status },
   onChange(f) { listeners.add(f); return () => listeners.delete(f) },

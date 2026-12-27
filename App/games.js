@@ -262,7 +262,7 @@ function startAst(cards){
     G.raf=requestAnimationFrame(loop);
   }
   function hit(ok,impact){
-    G.lock=true;const card=G.cur.card;
+    G.lock=true;const card=G.cur.card;PQ.asked(PQ.cardF(card,'Asteroid Defense',G.cur.o));
     if(ok){G.score++;G.speed*=1.08;PQ.S().box[card.id]=Math.min((PQ.S().box[card.id]||0)+1,4);PQ.addXP(6);PQ.good();G.rock.classList.add('boom')}
     else{G.lives--;PQ.S().box[card.id]=0;PQ.bad();field.classList.add('shake');setTimeout(()=>field.classList.remove('shake'),400);
       const fb=document.createElement('div');fb.className='astfb';fb.textContent=(impact?'Impact! ':'')+card.a;field.appendChild(fb);setTimeout(()=>fb.remove(),1800)}
@@ -280,7 +280,7 @@ function startMatch(cards){
   const G={type:'x',set,tiles,sel:null,done:new Set(),pen:0,t0:performance.now(),stop:()=>clearInterval(G.tm)};PQ.setG(G);
   const draw=()=>{PQ.openPlay(PQ.head(G.done.size/6,'#ff6bd6',`<div class="combo" id="mt">0.0s</div>`)+`<div class="gut"><div class="stage"><div class="matchgrid">${G.tiles.map((x,j)=>`<button class="mtile ${x.k} ${G.done.has(x.i)?'gone':''} ${G.sel===j?'sel':''}" data-mj="${j}" ${G.done.has(x.i)?'disabled':''}>${esc(x.t)}</button>`).join('')}</div><p class="note" style="text-align:center">Tap a question, then its answer. Wrong pairs add 2 seconds.</p></div></div>`)};
   draw();G.tm=setInterval(()=>{const el=document.getElementById('mt');if(el)el.textContent=((performance.now()-G.t0)/1000+G.pen).toFixed(1)+'s'},100);
-  const fin=()=>{clearInterval(G.tm);const sec=+((performance.now()-G.t0)/1000+G.pen).toFixed(1);const nb=best('match',sec,false);const xp=Math.max(10,Math.round(90-sec));PQ.addXP(xp);PQ.finishCustom('Match Up',sec+' s',nb,xp,()=>startMatch(cards),'#ff6bd6')};
+  const fin=()=>{clearInterval(G.tm);G.set.forEach(c=>PQ.asked(PQ.cardF(c,'Match Up')));const sec=+((performance.now()-G.t0)/1000+G.pen).toFixed(1);const nb=best('match',sec,false);const xp=Math.max(10,Math.round(90-sec));PQ.addXP(xp);PQ.finishCustom('Match Up',sec+' s',nb,xp,()=>startMatch(cards),'#ff6bd6')};
   G.onClick=(e,t)=>{if(t.dataset.mj==null||G.lock)return;const j=+t.dataset.mj;
     if(G.sel==null){G.sel=j;draw();return}
     if(G.sel===j){G.sel=null;draw();return}
@@ -296,7 +296,7 @@ function startSwipe(cards){
   const next=()=>{const c=pick(cards);const truth=Math.random()<.5;G.cur={c,truth,shown:truth?c.a:(distract(c,cards,1)[0]||c.a)};if(G.cur.shown===c.a)G.cur.truth=true};
   const draw=(fb)=>{const left=Math.max(0,Math.ceil((G.end-Date.now())/1000));PQ.openPlay(PQ.head(1-left/45,'#3ddc84',`<div class="combo">${G.score}</div>`)+`<div class="gut"><div class="stage"><div class="timer" id="swt" style="color:#3ddc84">${left}</div><div class="qcard" style="margin-top:12px;--c:#3ddc84"><div class="qtop"><span>True or False${G.streak>=3?' · streak ×'+(G.streak>=6?3:2):''}</span><span>← false · true →</span></div><div class="qbody"><div class="qq">${esc(G.cur.c.q)}</div><div class="swans">${esc(G.cur.shown)}</div>${fb?`<div class="fb ${fb.ok?'good':'badf'}"><b>${fb.ok?'Correct':'Nope'}</b>${esc(fb.q)} → ${esc(fb.a)}</div>`:''}</div></div><div class="grade" style="margin-top:14px"><button class="btn go" style="--c:var(--bad)" data-tf="0">✗ False</button><button class="btn go" style="--c:var(--ok)" data-tf="1">✓ True</button></div></div></div>`)};
   const ans=v=>{if(G.lock)return;const ok=v===G.cur.truth;const btn=document.querySelector(`[data-tf="${v?1:0}"]`);const box=document.querySelector('.swans');if(box){box.style.color=G.cur.truth?'var(--ok)':'var(--bad)';box.style.outline='3px solid '+(ok?'var(--ok)':'var(--bad)')}G.lock=true;setTimeout(()=>{G.lock=false;if(PQ.getG()===G)ans2(v,ok)},ok?350:900)};
-  const ans2=(v,ok)=>{if(ok){G.streak++;G.score+=G.streak>=6?3:G.streak>=3?2:1;PQ.good()}else{G.streak=0;PQ.bad()}const fb={ok,q:G.cur.c.q,a:G.cur.c.a};next();draw(fb)};
+  const ans2=(v,ok)=>{PQ.asked(PQ.cardF(G.cur.c,'True or False Rush',['Shown as '+(G.cur.truth?'true':'false')+': '+G.cur.shown]));if(ok){G.streak++;G.score+=G.streak>=6?3:G.streak>=3?2:1;PQ.good()}else{G.streak=0;PQ.bad()}const fb={ok,q:G.cur.c.q,a:G.cur.c.a};next();draw(fb)};
   G.onClick=(e,t)=>{if(t.dataset.tf!=null)ans(t.dataset.tf==='1')};
   G.onKey=e=>{if(e.key==='ArrowRight')ans(true);if(e.key==='ArrowLeft')ans(false)};
   next();draw();
@@ -450,7 +450,7 @@ function startRush(){
   const G={type:'x',score:0,end:Date.now()+60000,stop:()=>clearInterval(G.tm)};PQ.setG(G);
   const next=()=>{G.q=rhythmQs('3','mix',1)[0]};
   const draw=fb=>{const left=Math.max(0,Math.ceil((G.end-Date.now())/1000));PQ.openPlay(PQ.head(1-left/60,'#ff5a6a',`<div class="combo">${G.score}</div>`)+`<div class="gut"><div class="stage"><div class="timer" id="rrt" style="color:#ff5a6a">${left}</div><div class="qcard" style="margin-top:12px;--c:#ff5a6a"><div class="qtop"><span>Rhythm Rush</span><span>score ${G.score}</span></div><div class="qbody"><div class="ecgbox">${G.q.html}</div><div class="opts">${G.q.o.map((o,i)=>`<button class="opt" data-ri="${i}"><span class="k">${'ABCD'[i]}</span><span>${esc(o)}</span></button>`).join('')}</div>${fb?`<div class="fb ${fb.ok?'good':'badf'}"><b>${fb.ok?'+1':'Miss: '+esc(fb.a)}</b>${esc(fb.x)}</div>`:''}</div></div></div></div>`)};
-  G.onClick=(e,t)=>{if(t.dataset.ri==null||G.lock)return;const k=+t.dataset.ri,ok=k===G.q.c[0];G.lock=true;document.querySelectorAll('[data-ri]').forEach((b,i)=>{b.disabled=true;if(i===G.q.c[0])b.classList.add('right');else if(i===k)b.classList.add('wrong')});if(ok){G.score++;PQ.good()}else{G.end-=3000;PQ.bad()}const fb={ok,a:G.q.o[G.q.c[0]],x:G.q.x};setTimeout(()=>{G.lock=false;if(PQ.getG()!==G)return;next();draw(fb)},ok?600:1400)};
+  G.onClick=(e,t)=>{if(t.dataset.ri==null||G.lock)return;const k=+t.dataset.ri,ok=k===G.q.c[0];G.lock=true;PQ.asked(PQ.quizF(G.q,'Rhythm Rush'));document.querySelectorAll('[data-ri]').forEach((b,i)=>{b.disabled=true;if(i===G.q.c[0])b.classList.add('right');else if(i===k)b.classList.add('wrong')});if(ok){G.score++;PQ.good()}else{G.end-=3000;PQ.bad()}const fb={ok,a:G.q.o[G.q.c[0]],x:G.q.x};setTimeout(()=>{G.lock=false;if(PQ.getG()!==G)return;next();draw(fb)},ok?600:1400)};
   next();draw();
   G.tm=setInterval(()=>{const left=Math.max(0,Math.ceil((G.end-Date.now())/1000));const el=document.getElementById('rrt');if(el)el.textContent=left;if(left<=0){clearInterval(G.tm);const st=PQ.S();st.arcade=st.arcade||{};const nb=G.score>(st.arcade.rush_all||0);if(nb)st.arcade.rush_all=G.score;PQ.addXP(G.score*8);PQ.finishCustom('Rhythm Rush',G.score+' rhythms',nb,G.score*8,startRush,'#ff5a6a')}},250);
 }

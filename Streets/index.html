@@ -150,6 +150,10 @@ h2.sec small{font-size:14px;color:var(--mute);font-weight:500;letter-spacing:0}
   <h2 class="sec">All boxes</h2>
   <div class="tiles" id="tiles"></div>
 
+  <h2 class="sec" id="flags">Flagged streets <small>Streets you marked as wrong while playing.</small></h2>
+  <div class="panel"><div class="wlist" id="flagList"></div><div id="flagBtns" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn go" style="--c:#ffd23f" id="flCopy">Copy flag list</button><button class="btn" id="flClear">Clear all</button></div>
+    <textarea id="flText" rows="5" readonly hidden aria-label="Flag list" style="width:100%;margin-top:10px;background:#0b0f26;border:1px solid var(--line);border-radius:12px;padding:10px;font-size:16px"></textarea><div class="sub" id="flMsg"></div></div>
+
   <h2 class="sec">Backup <small>Progress saves on this device only. Copy a backup code to move it.</small></h2>
   <div class="panel" style="display:grid;gap:10px">
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="bkCopy">Copy backup code</button><button class="btn" id="bkRestore">Restore from code</button></div>
@@ -217,6 +221,17 @@ select.sel{background:#0b0f26;border:1px solid var(--line);border-radius:12px;pa
 .badge{display:inline-block;background:var(--gold);color:#0f1330;font-weight:900;border-radius:99px;padding:3px 12px;margin-bottom:6px}
 .missed{font-size:14px;color:var(--mute);max-height:96px;overflow:auto;margin-bottom:10px}
 .pop{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);font-weight:900;font-size:28px;pointer-events:none;text-shadow:0 2px 0 #0008;animation:pop .9s ease-out forwards}
+.flagb{display:block;width:100%;min-height:44px;margin-top:6px;padding:8px;border-radius:12px;font-weight:700;font-size:14px;color:var(--gold);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.flagb:hover{background:var(--panel)}
+.ppanel[hidden]{display:none}
+#fpanel{max-height:62%;overflow-y:auto}
+.fopts{display:grid;gap:6px;margin-top:8px}
+.fopts button,.fsub button{border:2px solid var(--line);background:#0b0f26;border-radius:12px;font-weight:700;min-height:44px;padding:8px 12px;font-size:15px;text-align:left}
+.fsub{display:flex;flex-wrap:wrap;gap:6px}.fsub button{font-size:14px;text-align:center;flex:1 1 auto;padding:8px}
+.fopts button[aria-pressed=true],.fsub button[aria-pressed=true]{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 16%,#0b0f26);color:var(--gold)}
+#flName,#flOther{resize:vertical;width:100%;padding:11px;background:#0b0f26;border:2px solid var(--line);border-radius:12px;font-size:16px}
+.fhint{font-size:13px;color:var(--mute);font-weight:600}
+.btn:disabled{opacity:.4;cursor:default}
 @keyframes pop{0%{opacity:0;transform:translate(-50%,-30%) scale(.8)}20%{opacity:1;transform:translate(-50%,-50%) scale(1.1)}100%{opacity:0;transform:translate(-50%,-110%) scale(1)}}
 </style>
 <div class="play" id="play" hidden>
@@ -229,8 +244,10 @@ select.sel{background:#0b0f26;border:1px solid var(--line);border-radius:12px;pa
   <div id="stage"><canvas id="cv"></canvas><div class="boxtag">Box <span id="pBox">100</span></div>
     <div class="ztools"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Show whole box">⤢</button></div></div>
   <div class="ppanel" id="ppanel"></div>
+  <div class="ppanel" id="fpanel" hidden></div>
 </div>
 
+<script src="../App/flag.js"></script>
 <script src="streets.js"></script>
 <script>
 {
@@ -245,7 +262,7 @@ const RANKS=['Probie','Rookie','Firefighter','Driver','Engineer','Lieutenant','C
 
 // ---------- storage ----------
 const KEY='fbq_v1';
-const blank=()=>({xp:0,days:[],st:{},runs:[],tests:{},daily:null,opt:{box:'all',scope:'box',input:'type'}});
+const blank=()=>({xp:0,days:[],st:{},runs:[],tests:{},daily:null,flags:[],opt:{box:'all',scope:'box',input:'type'}});
 let S;try{S=Object.assign(blank(),JSON.parse(localStorage.getItem(KEY))||{})}catch(e){S=blank()}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 /* carry saved stats over to corrected street names */
@@ -316,6 +333,7 @@ function renderHome(){
   $('lbSeg').innerHTML=modes.map(m=>`<button aria-pressed="${m===lbFilter}" data-lb="${m}">${m==='all'?'All':MODES[m].t}</button>`).join('');
   const runs=S.runs.filter(r=>lbFilter==='all'||r.m===lbFilter).slice().sort((a,b)=>b.pct-a.pct||a.time-b.time).slice(0,10);
   $('lbBody').innerHTML=runs.length?runs.map((r,i)=>`<tr><td>${i+1}</td><td>${MODES[r.m].t}</td><td>${r.b==='all'?'Mixed':esc(r.b)}</td><td class="num">${Math.round(r.pct*100)}%<div class="meta sub" style="font-size:12px">${r.score} pts</div></td><td class="num">${fmt(r.time)}</td><td class="num">${esc(r.d.slice(5))}</td></tr>`).join(''):'<tr><td colspan="6" class="empty">No runs yet — your best scores land here.</td></tr>';
+  renderFlags();if(window.PQFlag&&!$('stFoot')){const d=PQFlag.footer({kind:'site',id:'page:streets',where:'Site',title:'Streets page'});d.id='stFoot';$('home').appendChild(d)}
   // tiles
   $('tiles').innerHTML=ORDER.map(b=>{const m=boxMastery(b),t=S.tests[b]||[],last=t[t.length-1],n=boxStreets(b,'box').length;
     return `<button class="tile" style="--tc:${mcol(m)}" data-box="${b}"><span class="pct">${m==null?'—':Math.round(m*100)+'%'}</span><h3>${b}</h3><div class="meta">${n} streets in box<br>${last?'Last test '+Math.round(last.pct*100)+'% · '+fmt(last.time):'No tests yet'}</div><div class="bar"><i style="width:${m==null?0:m*100}%"></i></div></button>`}).join('');
@@ -367,7 +385,7 @@ $('bkCopy').onclick=async()=>{const code=btoa(unescape(encodeURIComponent(JSON.s
 $('bkRestore').onclick=()=>{try{const v=JSON.parse(decodeURIComponent(escape(atob($('bkText').value.trim()))));if(typeof v!=='object'||!('xp' in v))throw 0;S=Object.assign(blank(),v);save();renderHome();$('bkMsg').textContent='Progress restored.'}catch(e){$('bkMsg').textContent='That code didn\'t work. Check you pasted the whole thing.'}};
 
 // =============== PLAY ===============
-const play=$('play'),cv=$('cv'),ctx=cv.getContext('2d'),stage=$('stage'),pp=$('ppanel');
+const play=$('play'),cv=$('cv'),ctx=cv.getContext('2d'),stage=$('stage'),pp=$('ppanel'),fp=$('fpanel');
 let R=null,cur=null,view={s:1,x:0,y:0},imgs={},layer='ref',timerRAF=0;
 function img(b,k){const key=b+k;if(!imgs[key]){const i=new Image();i.onload=draw;i.src=`Maps/${b}_${k}.jpg`;imgs[key]=i}return imgs[key]}
 function resize(){const r=stage.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);draw()}
@@ -385,6 +403,7 @@ function draw(){
   if(!cur)return;const d=devicePixelRatio||1;ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#0b0f26';ctx.fillRect(0,0,cv.width,cv.height);
   ctx.setTransform(view.s*d,0,0,view.s*d,view.x*d,view.y*d);
   const im=img(cur,layer);if(im.complete&&im.naturalWidth)ctx.drawImage(im,0,0,W*IS,H*IS);
+  if(R&&R.fl){drawFlag();return}
   if(R&&R.hide){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#7cf3ff';ctx.font=`900 ${90*d}px Rubik,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.globalAlpha=.25;ctx.clearRect(0,0,cv.width,cv.height);ctx.fillStyle='#0b0f26';ctx.fillRect(0,0,cv.width,cv.height);ctx.fillStyle='#7cf3ff';ctx.fillText('?',cv.width/2,cv.height/2);ctx.globalAlpha=1;return}
   if(R&&R.scope!=='page'&&R.mode!=='study'){ctx.save();ctx.beginPath();ctx.rect(0,0,W*IS,H*IS);BX[cur].poly.forEach((p,i)=>i?ctx.lineTo(p[0]*IS,p[1]*IS):ctx.moveTo(p[0]*IS,p[1]*IS));ctx.closePath();ctx.fillStyle='rgba(15,19,48,.16)';ctx.fill('evenodd');ctx.restore()}
   if(!R)return;
@@ -442,10 +461,10 @@ function start(cfg){
     qs=S.daily.q.map(([b,n,k])=>({b,s:BX[b].s.find(s=>s.n===n),kind:k})).filter(q=>q.s)}
   if(!qs.length){openSheet(`<h2>No streets here</h2><div class="sub" style="margin-top:8px">Box ${esc(cfg.box)} has no named streets inside its red box. Try "Whole page" or another box.</div><div class="rowbtns"><button class="btn" onclick="this.closest('.sheet').hidden=true">OK</button></div>`);return}
   qs.forEach(q=>{q.miss=0;q.res=null});R0.qs=qs;R=R0;
-  $('pTitle').firstChild.textContent=MODES[cfg.mode].t;play.hidden=false;document.body.style.overflow='hidden';
+  $('pTitle').firstChild.textContent=MODES[cfg.mode].t;fp.hidden=true;pp.hidden=false;play.hidden=false;document.body.style.overflow='hidden';
   cur=null;R.t0=performance.now();tick();resize();next();
 }
-function tick(){cancelAnimationFrame(timerRAF);const f=()=>{if(!R||R.done)return;$('pTime').textContent=fmt((performance.now()-R.t0)/1000+R.pen);timerRAF=requestAnimationFrame(f)};f()}
+function tick(){cancelAnimationFrame(timerRAF);const f=()=>{if(!R||R.done)return;if(!R.fl)$('pTime').textContent=fmt((performance.now()-R.t0)/1000+R.pen);timerRAF=requestAnimationFrame(f)};f()}
 function setBox(b){layer=R.scope==='page'?'blank':'ref';if(cur!==b){cur=b;$('pBox').textContent=b;fitBox()}else draw()}
 function hud(){$('pScore').textContent=R.score;const left=R.qs.filter(q=>!q.res).length;$('pLeft').textContent=left;$('pBar').style.width=(100*(R.qs.length-left)/R.qs.length)+'%';
   $('pSub').textContent=R.box&&R.box!=='all'?'Box '+R.box+(R.scope==='page'?' · whole page':' · red box'):'All boxes'}
@@ -456,7 +475,7 @@ function next(){
   if(q.kind==='box'){R.hide=true;$('pBox').textContent='?';draw()}else{R.hide=false;setBox(q.b)}
   // keep test marker in view
   if(R.mode==='test'){const r=stage.getBoundingClientRect(),[x,y]=q.s.mb[0],px=x*IS*view.s+view.x,py=y*IS*view.s+view.y;if(px<20||py<20||px>r.width-20||py>r.height-20)fitBox()}
-  panel();draw();
+  panel();if(R.last)flagBtn(R.last,true);draw();
 }
 function triesHTML(q){return `<div class="tries">${[0,1,2].map(i=>`<i style="background:${i<q.miss?COL[RES[i+1]]:'#2e3778'}"></i>`).join('')}</div>`}
 function panel(){
@@ -490,8 +509,9 @@ function wrong(msg){const q=R.q;q.miss++;R.pen+=PEN;popup('+'+PEN+'s',COL.r);
   if(q.miss>=3){resolve(false);return}
   const c=RES[q.miss];if(q.kind!=='tap')q.show=c;draw();fb(msg+(q.miss===1?' — 2 tries left':' — last try'),c);refreshTries()}
 function tap(x,y){
+  if(R&&R.fl){flagTap(x,y);return}
   if(!R||R.done)return;
-  if(R.mode==='study'){[x,y]=toMap(x,y);const n=BX[cur].s.map(s=>({s,d:distTo(x,y,s)})).sort((a,b)=>a.d-b.d)[0];R.q=n&&n.d<12?{b:cur,s:n.s,show:'cy'}:null;$('stName').textContent=R.q?R.q.s.n+(R.q.s.b?' · in red box':''):'Tap a road';draw();return}
+  if(R.mode==='study'){[x,y]=toMap(x,y);const n=BX[cur].s.map(s=>({s,d:distTo(x,y,s)})).sort((a,b)=>a.d-b.d)[0];R.q=n&&n.d<12?{b:cur,s:n.s,show:'cy'}:null;$('stName').textContent=R.q?R.q.s.n+(R.q.s.b?' · in red box':''):'Tap a road';studyFlag();draw();return}
   // x,y are screen px here; hit-test pins only
   let hit=null,bd=26;pins().forEach(p=>p.pts.forEach(([mx,my])=>{const d=Math.hypot(mx*IS*view.s+view.x-x,my*IS*view.s+view.y-y);if(d<bd){bd=d;hit=p}}));
   if(!hit)return;
@@ -512,14 +532,15 @@ function resolve(ok){
   hud();draw();refreshTries();
   if(ok){popup('+'+pts,COL[q.res]);fb(['Perfect!','Got it on try 2','Got it on try 3'][q.miss]+' — '+q.s.n,q.res)}
   else fb(`It's ${q.s.n}`+(q.kind==='box'?` (Box ${[...q.right].join(', ')})`:''),'r');
-  pp.querySelectorAll('input,#chk,#idk').forEach(x=>x.disabled=true);const ik=$('idk');if(ik)ik.remove();
+  pp.querySelectorAll('input,#chk,#idk').forEach(x=>x.disabled=true);const ik=$('idk');if(ik)ik.remove();R.last=q;
   if(q.kind==='box')$('ch').querySelectorAll('button').forEach(x=>{x.disabled=true;if(q.right.has(x.dataset.b))x.classList.add('win')});
   if(q.kind==='box'){R.hide=false;cur=null;setBox(q.b)}
   if(q.kind==='choice'&&!ok)pp.querySelectorAll('#ch button').forEach(x=>{if(x.textContent===q.s.n)x.classList.add('win')});
   if(!ok){q.show='r';draw()}
-  const go=()=>{if(R&&R.q===q){if(R.mode!=='test')R.i++;next()}};
+  const go=q.go=()=>{if(R&&R.q===q&&!R.fl){if(R.mode!=='test')R.i++;next()}};
   if(ok){setTimeout(go,q.kind==='box'?1100:850)}
   else{const b=document.createElement('button');b.className='btn go';b.style.cssText='width:100%;margin-top:8px';b.textContent='Next ›';b.onclick=go;pp.appendChild(b);b.focus()}
+  flagBtn(q);
 }
 function finish(){
   R.done=true;const time=(performance.now()-R.t0)/1000+R.pen,pct=R.max?R.score/R.max:0,d=today();
@@ -538,13 +559,70 @@ function finish(){
    <div class="missed">${miss.length?'<b>Missed:</b> '+miss.map(esc).join(', '):'Clean run — no misses 🔥'}</div>
    <div class="rowbtns" style="margin-top:4px"><button class="btn" id="rHome">Home</button><button class="btn go" id="rAgain">Play again</button></div>
    ${R.mode==='test'?`<button class="btn" id="rNext" style="width:100%;margin-top:8px">Next box ›</button>`:''}</div>`;
+  if(R.last)flagBtn(R.last,true);
   $('rHome').onclick=quit;$('rAgain').onclick=()=>{const c={mode:R.mode,box:R.box,scope:R.scope,input:R.input};start(c)};
   const nb=$('rNext');if(nb)nb.onclick=()=>{let i=ORDER.indexOf(R.box);do{i=(i+1)%ORDER.length}while(!boxStreets(ORDER[i],'box').some(s=>s.mb));start({mode:'test',box:ORDER[i]})};
 }
-function quit(){cancelAnimationFrame(timerRAF);R=null;play.hidden=true;document.body.style.overflow='';renderHome()}
+function quit(){cancelAnimationFrame(timerRAF);R=null;fp.hidden=true;pp.hidden=false;play.hidden=true;document.body.style.overflow='';renderHome()}
 $('pClose').onclick=quit;
 
+// ---------- flag a wrong street ----------
+/* Flags are saved with Streets progress (S.flags), one per box + street. */
+const FT={hl:'Highlighted part of the street',dot:'Dot on the street',name:'Street name',other:'Other'};
+const FH={part:'Part is missing',extra:'Too much',road:'Wrong road'};
+const flagOf=(b,n)=>(S.flags||[]).find(f=>f.b===b&&f.n===n);
+function flagBtn(q,last){const o=pp.querySelector('.flagb');if(o)o.remove();
+  const b=document.createElement('button');b.className='flagb';
+  b.textContent=flagOf(q.b,q.s.n)?`⚑ ${q.s.n} flagged. Edit`:last?`⚑ Flag last street: ${q.s.n}`:'⚑ Something wrong? Flag this street';
+  b.onclick=()=>openFlag(q);pp.appendChild(b)}
+function openFlag(q){if(!R||R.fl)return;const old=flagOf(q.b,q.s.n);
+  R.fl={q,t:performance.now(),cur,view:{...view},tag:$('pBox').textContent,
+    f:old?JSON.parse(JSON.stringify(old)):{b:q.b,n:q.s.n,t:[],h:'',nm:'',ot:'',pts:[]},old:!!old};
+  pp.hidden=true;fp.hidden=false;$('pBox').textContent=q.b;cur=q.b;flagPanel();resize();fitBox()}
+/* Other needs some text before it can be saved */
+const flagReady=f=>f.t.length>0&&(!f.t.includes('other')||!!(f.ot||'').trim());
+function flagPanel(){const{f,old}=R.fl,on=k=>f.t.includes(k);
+  fp.innerHTML=`<div class="prompt">What's wrong with it?</div><div class="target" style="margin-bottom:0">${esc(f.n)}</div>
+   <div class="fopts"><button data-f="hl" aria-pressed="${on('hl')}">${FT.hl}</button>
+   ${on('hl')?`<div class="fsub">${Object.entries(FH).map(([k,v])=>`<button data-h="${k}" aria-pressed="${f.h===k}">${v}</button>`).join('')}</div>`:''}
+   <button data-f="dot" aria-pressed="${on('dot')}">${FT.dot}</button>
+   ${on('hl')||on('dot')?`<div class="fhint">Optional: tap the map to mark the spot. Tap a mark to remove it.</div>`:''}
+   <button data-f="name" aria-pressed="${on('name')}">${FT.name}</button>
+   ${on('name')?`<input id="flName" maxlength="60" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" placeholder="Correct name, if you know it" aria-label="Correct name" value="${esc(f.nm)}">`:''}
+   <button data-f="other" aria-pressed="${on('other')}">${FT.other}</button>
+   ${on('other')?`<textarea id="flOther" rows="2" maxlength="300" placeholder="Type what's wrong" aria-label="What's wrong">${esc(f.ot||'')}</textarea>`:''}</div>
+   <div class="rowbtns" style="margin-top:10px"><button class="btn" id="flX">Cancel</button><button class="btn go" style="--c:#ffd23f" id="flOk"${flagReady(f)?'':' disabled'}>${old?'Update flag':'Save flag'}</button></div>`;
+  fp.querySelectorAll('[data-f]').forEach(x=>x.onclick=()=>{const k=x.dataset.f;f.t=on(k)?f.t.filter(y=>y!==k):[...f.t,k];
+    if(!f.t.includes('hl'))f.h='';if(!f.t.includes('name'))f.nm='';if(!f.t.includes('other'))f.ot='';if(!f.t.includes('hl')&&!f.t.includes('dot'))f.pts=[];
+    flagPanel();draw();if(k==='other'&&on(k)){$('flOther').focus();$('flOther').scrollIntoView({block:'nearest'})}});
+  fp.querySelectorAll('[data-h]').forEach(x=>x.onclick=()=>{f.h=f.h===x.dataset.h?'':x.dataset.h;flagPanel()});
+  const nm=$('flName');if(nm)nm.oninput=()=>{f.nm=nm.value};
+  const ot=$('flOther');if(ot)ot.oninput=()=>{f.ot=ot.value;$('flOk').disabled=!flagReady(f)};
+  $('flX').onclick=closeFlag;
+  $('flOk').onclick=()=>{f.nm=f.nm.trim();f.ot=(f.ot||'').replace(/\s+/g,' ').trim();f.d=today();S.flags=(S.flags||[]).filter(y=>!(y.b===f.b&&y.n===f.n));S.flags.push(f);save();if(window.PQFlag)PQFlag.sync();closeFlag();popup('Flagged',COL.y)}}
+function closeFlag(){const z=R.fl,q=z.q;R.fl=null;if(!R.done)R.t0+=performance.now()-z.t;
+  fp.hidden=true;pp.hidden=false;cur=z.cur;$('pBox').textContent=z.tag;resize();fitBox();
+  if(R.q===q&&q.res&&q.res!=='r')q.go();else flagBtn(q,R.q!==q)}
+function flagTap(x,y){const f=R.fl.f;if(!f.t.includes('hl')&&!f.t.includes('dot'))return;
+  const i=f.pts.findIndex(([a,b])=>Math.hypot(a*IS*view.s+view.x-x,b*IS*view.s+view.y-y)<22);
+  if(i>=0)f.pts.splice(i,1);else{const[a,b]=toMap(x,y);if(a<0||b<0||a>W||b>H||f.pts.length>=12)return;f.pts.push([Math.round(a),Math.round(b)])}draw()}
+function drawFlag(){const{q,f}=R.fl;paintRoad(geom(q.s),COL.cy);
+  const c=(x,y,r,fill,line,t)=>{ctx.beginPath();ctx.arc(x*IS,y*IS,r/view.s,0,7);ctx.fillStyle=fill;ctx.fill();ctx.lineWidth=2.5/view.s;ctx.strokeStyle=line;ctx.stroke();
+    if(t){ctx.fillStyle='#0f1330';ctx.font=`900 ${13/view.s}px Rubik,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,x*IS,y*IS+.5/view.s)}};
+  mks(q.s).forEach(([x,y])=>c(x,y,11,COL.cy,'#fff','?'));f.pts.forEach(([x,y])=>c(x,y,10,COL.o,'#0f1330','!'))}
+const flagWhat=f=>f.t.map(k=>k==='hl'?'highlight'+(f.h?' ('+FH[f.h].toLowerCase()+')':''):k==='dot'?'dot in the wrong spot':k==='other'?'other: '+f.ot:'name'+(f.nm?' (should be '+f.nm+')':' is wrong')).join(', ');
+function flagText(){return'FireBox Streets flags\n'+S.flags.map(f=>`Box ${f.b} | ${f.n} | ${flagWhat(f)}${f.pts.length?' | marked at '+f.pts.map(p=>p.join(',')).join(' '):''} | ${f.d}`).join('\n')}
+function renderFlags(){const L=(S.flags||[]).slice().sort((a,b)=>ORDER.indexOf(a.b)-ORDER.indexOf(b.b));
+  $('flagList').innerHTML=L.length?L.map(f=>`<div class="wrow"><div><b>${esc(f.n)}</b><div class="meta">Box ${esc(f.b)} · ${esc(flagWhat(f))}</div></div><button class="btn" data-unflag="${esc(f.b+'|'+f.n)}" aria-label="Remove flag on ${esc(f.n)}">Remove</button></div>`).join(''):'<div class="empty">Nothing flagged. After you answer a street, tap ⚑ to flag it.</div>';
+  $('flagBtns').hidden=!L.length;$('flagBtns').style.display=L.length?'flex':'none';$('flClear').textContent='Clear all';if(!L.length)$('flText').hidden=true;
+  $('flagList').querySelectorAll('[data-unflag]').forEach(x=>x.onclick=()=>{S.flags=S.flags.filter(f=>f.b+'|'+f.n!==x.dataset.unflag);save();if(window.PQFlag)PQFlag.withdraw('st:'+x.dataset.unflag);$('flMsg').textContent='';renderFlags()})}
+$('flCopy').onclick=async()=>{const t=flagText();$('flText').value=t;try{await navigator.clipboard.writeText(t);$('flMsg').textContent='Copied. Paste it to Claude or text it.'}catch(e){$('flText').hidden=false;$('flText').select();$('flMsg').textContent='Select the text above and copy it.'}};
+$('flClear').onclick=()=>{const b=$('flClear');if(b.textContent==='Clear all'){b.textContent='Tap again to clear';return}S.flags=[];save();$('flMsg').textContent='';renderFlags()};
+
 // ---------- study ----------
+/* always there, so the map keeps its size and zoom when a road is tapped */
+function studyFlag(){if(R.q)return flagBtn(R.q);flagBtn({b:cur,s:{n:''}});const b=pp.querySelector('.flagb');b.textContent='⚑ Tap a road to flag it';b.disabled=true}
+
 function study(b){R={mode:'study',hide:false,scope:'box',paint:{},qs:[],box:b,done:false};play.hidden=false;document.body.style.overflow='hidden';
   $('pTitle').firstChild.textContent='Study';$('pSub').textContent='Box '+b;['pScore','pTime','pLeft'].forEach(i=>$(i).textContent='—');$('pBar').style.width='0';
   cur=null;resize();layer='labeled';cur=b;$('pBox').textContent=b;fitBox();
@@ -552,8 +630,8 @@ function study(b){R={mode:'study',hide:false,scope:'box',paint:{},qs:[],box:b,do
    <div class="target" id="stName" style="font-size:20px;margin-top:10px">Tap a road</div>
    <div class="rowbtns" style="margin-top:4px"><button class="btn" id="stPrev">‹ Box</button><button class="btn" id="stNext">Box ›</button></div>`;
   $('stSeg').querySelectorAll('button').forEach(x=>x.onclick=()=>{layer=x.dataset.v;$('stSeg').querySelectorAll('button').forEach(y=>y.setAttribute('aria-pressed',y===x));draw()});
-  const mv=dlt=>{const i=(ORDER.indexOf(cur)+dlt+ORDER.length)%ORDER.length;cur=ORDER[i];R.box=cur;R.q=null;$('pBox').textContent=cur;$('pSub').textContent='Box '+cur;$('stName').textContent='Tap a road';fitBox()};
-  $('stPrev').onclick=()=>mv(-1);$('stNext').onclick=()=>mv(1);
+  const mv=dlt=>{const i=(ORDER.indexOf(cur)+dlt+ORDER.length)%ORDER.length;cur=ORDER[i];R.box=cur;R.q=null;$('pBox').textContent=cur;$('pSub').textContent='Box '+cur;$('stName').textContent='Tap a road';studyFlag();fitBox()};
+  studyFlag();$('stPrev').onclick=()=>mv(-1);$('stNext').onclick=()=>mv(1);
 }
 
 renderHome();route();
