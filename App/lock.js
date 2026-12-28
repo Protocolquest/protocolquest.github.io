@@ -1,10 +1,11 @@
-/* Protocol Quest code screen + accounts on this device.
-   - Every time the site opens it asks: "Type your code to get into Protocol Quest".
-     The code decides whose account opens ("Welcome back, Tristan"), so several people can
-     share one computer or iPad and nobody lands in someone else's account.
-   - New here (no code yet) → Create an account → choose a 6-digit code.
-   - Locks again after 15 minutes away.
-   Sign-in itself (email/password or Google) and syncing live in cloud.js (Firebase). */
+/* Protocol Quest sign-in screen + accounts on this device.
+   - First time on a device: agency code, then email + password (or Google). Firebase checks that part.
+   - After that, the 6-digit code opens it. The code only unlocks an account that is already signed in on
+     this device, so a guessed code is useless anywhere else. Never let a code sign in by itself.
+   - Several people can share a device: tap your name, then type your code.
+   - 5 wrong codes = 30 second wait. 10 wrong codes = the password is needed again.
+   - Locks after 15 minutes away, unless the person chose "Keep me signed in on this device".
+   Sign-in itself and syncing live in cloud.js (Firebase). */
 (function () {
   var KEYS = ['pq.state', 'fbq_v1', 'pg.best', 'hz.state', 'pq.age', 'pq.mute', 'pq.profile', 'fbs_crew_name', 'pq.flags', 'pq.flagsent', 'pq.seenup', 'pq.cloud'];
   var REG = 'pq.accounts', ACT = 'pq.active', UNL = 'pq.unlocked', AWAY = 15 * 60 * 1000;
@@ -42,6 +43,17 @@
     try { if (window.crypto && crypto.subtle && window.isSecureContext !== false) return crypto.subtle.digest('SHA-256', new TextEncoder().encode(msg)).then(hex).catch(function () { return sha256js(msg) }) } catch (e) {}
     return Promise.resolve(sha256js(msg));
   }
+  /* ---------- agencies ----------
+     Add one here and its stations and shifts show up at sign-up. */
+  var AGENCIES = { CFD54: { name: 'Crowley Fire Department', stations: ['1', '2'], shifts: ['A', 'B', 'C'] } };
+  var FIRST_AGENCY = 'CFD54';   // accounts made before agency codes existed belong here
+  function agencyOf(c) { return AGENCIES[String(c || '').trim().toUpperCase()] || null }
+  /* ---------- code rules ----------
+     Checked every time a code is typed, so a rule added later also catches older codes: the person gets a
+     "Your code needs to change" screen and can't go further until they pick a new one.
+     Raise RULES when a rule changes, so devices that skip the code ask for it once. */
+  var RULES = 1;
+  function badCode(c) { return /^(\d)\1+$/.test(c) || /^(\d\d)\1+$/.test(c) || /^(\d{3})\1$/.test(c) || '01234567890'.indexOf(c) >= 0 || '09876543210'.indexOf(c) >= 0 ? 'That code is too easy to guess.' : '' }
   function newSalt() { try { var a = new Uint8Array(12); crypto.getRandomValues(a); return hex(a.buffer) } catch (e) { return Math.random().toString(16).slice(2) + Date.now().toString(16) } }
 
   /* ---------- accounts on this device ---------- */
@@ -61,6 +73,8 @@
     restore: function (uid) { A.clearLocal(); var d = get('pq.acct.' + uid) || {}; for (var k in d) try { rawSet.call(LS, k, d[k]) } catch (e) {} },
     switchTo: function (uid) { if (A.active() && A.active() !== uid) A.stashActive(); if (A.active() !== uid) { A.restore(uid); try { rawSet.call(LS, ACT, uid) } catch (e) {} } },
     setActive: function (uid) { try { if (uid) rawSet.call(LS, ACT, uid); else rawRemove.call(LS, ACT) } catch (e) {} },
+    agency: function (uid) { return (A.find(uid) || {}).agency || FIRST_AGENCY },
+    agencyOf: agencyOf,
     unlocked: function () { var u = get(UNL, SS); return u && u.uid },
     markUnlocked: function (uid) { put(UNL, { uid: uid, t: Date.now() }, SS) }
   };
@@ -91,13 +105,19 @@
     '#pqGate select{flex:1;margin-top:10px;padding:13px 10px;border-radius:14px;border:2px solid #2e3778;background:#141a3e;color:#f3f5ff;font:inherit;font-weight:700;font-size:16px}' +
     '#pqGate input:focus{outline:none;border-color:#4da3ff}' +
     '#pqGate .code input{position:absolute;inset:0;z-index:1;width:100%;height:100%;margin:0;padding:0;border:0;background:transparent;color:transparent;caret-color:transparent;font-size:16px;text-align:center;cursor:pointer}#pqGate .code input::selection{background:transparent}' +
+    '#pqGate form label{display:block;text-align:left;font-weight:700;font-size:15px;margin-top:12px}#pqGate form label input{margin-top:5px}#pqGate .ag{min-height:21px;text-align:left;font-size:14.5px;font-weight:700;margin-top:4px;color:#a6addb}#pqGate .ag b{color:#ffd23f}' +
+    '#pqGate .ck{display:flex;gap:11px;align-items:flex-start;text-align:left;max-width:330px;margin:14px auto 0;font-weight:700;cursor:pointer;padding:4px 0}#pqGate .ck input{flex:none;width:24px;height:24px;margin:0;padding:0;accent-color:#7cf3ff}#pqGate .ck small{display:block;color:#a6addb;font-weight:600;font-size:14px}' +
+    '#pqGate button:focus-visible{outline:3px solid #7cf3ff;outline-offset:2px}#pqGate button:disabled{opacity:.5;cursor:default}' +
     '#pqGate .err{margin-top:12px;background:#41202a;color:#ffd0d6;border-radius:12px;padding:10px 12px;font-weight:700;font-size:14.5px}' +
     '#pqGate .ok{margin-top:12px;background:#173d2b;color:#bff3d6;border-radius:12px;padding:10px 12px;font-weight:700;font-size:14.5px}' +
     '#pqGate .hi{font-size:28px;font-weight:900;margin-top:18px}#pqGate .hi span{color:#ffd23f}';
   var cssEl = null;
   function addCss() { if (cssEl) return; cssEl = document.createElement('style'); cssEl.textContent = css; (document.head || document.documentElement).appendChild(cssEl) }
 
-  var el, mode, pin = '', first = '', note = null, tries = 0, lockUntil = 0, cloudOk = null, choices = null, busy = false;
+  var el, mode, pin = '', first = '', note = null, cloudOk = null, busy = false;
+  var sel = null, keepOn = false, tick = 0;   // sel = whose code is being asked for
+  var MUST = 'pq.must';   // this tab proved an old code that breaks a rule: it has to be replaced first
+  var NEWC = 'pq.newcode';   // this tab just signed in with a password and still has to choose a code (survives the refresh after progress loads)
   function ensure() {
     if (el) return;
     addCss(); document.documentElement.classList.add('pqgate');
@@ -111,7 +131,7 @@
      (inputmode numeric, plus the pattern older iPhones need). The box is never rebuilt while
      someone is typing, because removing it would close the keypad. */
   var ui = null;
-  function codeMode(m) { return m === 'lock' || m === 'setpin' || m === 'confirm' }
+  function codeMode(m) { return m === 'lock' || m === 'verify' || m === 'setpin' || m === 'confirm' }
   function codeUI() {
     if (ui && el.contains(ui.input)) return ui;
     el.innerHTML = '<div class="box"><div class="hd"></div><label class="code"><input type="text" inputmode="numeric" pattern="[0-9]*" name="pq-code" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="6-digit code"><span class="cells" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span></label><div class="ft" aria-live="polite"></div></div>';
@@ -136,146 +156,192 @@
   function msg() { return note && note.t ? '<div class="' + (note.ok ? 'ok' : 'err') + '">' + esc(note.t) + '</div>' : '' }
   function withCode() { return A.list().filter(function (a) { return a.h && a.c6 }) }
 
+  function backLink() { return A.unlocked() ? '<button class="lnk" data-a="cancel">Cancel</button>' : withCode().length ? '<button class="lnk" data-a="back">Back</button>' : '' }
+  function agencyField() {
+    var v = note && note.v && note.v.agency || rget(LS, 'pq.agency') || (A.list().length ? FIRST_AGENCY : '');
+    return '<label>Agency code<input name="agency" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="12" enterkeyhint="next" required value="' + esc(v) + '"></label><div class="ag"></div>';
+  }
+  function field(k) { return esc(note && note.v && note.v[k] || '') }
+
   function render() {
+    clearInterval(tick);
     if (!mode) return hide();
     ensure();
-    el.classList.toggle('top', codeMode(mode) || (mode === 'wait' && !!ui));
-    if (mode === 'wait' && ui) { ui.ft.innerHTML = '<p>Checking your code…</p>'; return }   // keeps the keypad open
-    var h = '', foot = '';
-    if (mode === 'lock') {
-      h = logo + '<h2>Type your code to get into Protocol Quest</h2><p>Tap the boxes and enter your 6-digit code</p>'; foot = msg() +
-        (tries >= 3 ? '<button class="btn go" data-a="in">Sign in with your email and password instead</button>' : '') +
-        '<button class="btn' + (tries >= 3 ? '' : ' go') + '" data-a="up">New here? Create an account</button>' +
-        '<button class="lnk" data-a="forgot">Forgot your code? Sign in with your email and password</button>' +
-        (cloudOk === false ? '<p style="margin-top:14px">Can\'t reach the sign-in server right now.</p><button class="lnk" data-a="guest">Continue without saving</button>' : '');
-    } else if (mode === 'choose') {
-      h = logo + '<h2>Which account is yours?</h2>' + choices.map(function (a) { return '<button class="btn" data-pick="' + esc(a.uid) + '">' + esc(a.name || 'Account') + '</button>' }).join('');
+    el.classList.toggle('top', codeMode(mode) || mode === 'in' || mode === 'up' || (mode === 'wait' && !!ui));
+    if (mode === 'wait' && ui) { ui.ft.innerHTML = '<p>One moment…</p>'; return }   // keeps the keypad open
+    var h = '', foot = '', me = sel && A.find(sel);
+    if (mode === 'who') {
+      h = logo + '<h2>Who\'s signing in?</h2>' + withCode().map(function (a) { return '<button class="btn" data-pick="' + esc(a.uid) + '">' + esc(a.name || 'Account') + '</button>' }).join('') +
+        '<button class="lnk" data-a="in">Someone else</button>' + offline();
+    } else if (mode === 'lock') {
+      h = logo + '<h2>Welcome back' + (me && me.name ? ', ' + esc(me.name) : '') + '</h2><p>Tap the boxes and enter your 6-digit code</p>';
+      foot = msg() + '<label class="ck"><input type="checkbox" data-keep' + (keepOn ? ' checked' : '') + '><span>Keep me signed in on this device<small>Skips the code. Only for your own phone or computer.</small></span></label>' +
+        '<button class="lnk" data-a="forgot">Forgot your code?</button><br><button class="lnk" data-a="' + (withCode().length > 1 ? 'back' : 'in') + '">Not you?</button>' + offline();
+    } else if (mode === 'verify') {
+      h = logo + '<h2>Enter your current code</h2><p>Then you\'ll choose a new one.</p>'; foot = msg() + '<button class="lnk" data-a="forgot">Forgot your code?</button><br>' + backLink();
     } else if (mode === 'hello') {
       h = logo + '<div class="hi">Welcome back, <span>' + esc(note && note.name || '') + '</span></div>';
     } else if (mode === 'setpin' || mode === 'confirm') {
-      h = logo + '<h2>' + (mode === 'setpin' ? 'Choose a 6-digit code' : 'Enter it again') + '</h2><p>' +
-        (mode === 'setpin' ? 'This is how you get in every time, on any phone or computer. Keep it to yourself: anyone with your code can open your account.' : 'Type the same code to confirm it.') + '</p>'; foot = msg();
-    } else if (mode === 'welcome') {
-      h = logo + '<h2>Create an account to save your progress</h2><p>Your XP, streaks and study progress are saved to your account and follow you to any device. You\'ll pick a 4-digit code to get in.</p>' +
-        '<button class="btn go" data-a="up">Create an account</button><button class="btn" data-a="in">I already have an account</button>' + msg() +
-        (cloudOk === false ? '<p style="margin-top:14px">Can\'t reach the sign-in server right now.</p><button class="lnk" data-a="guest">Continue without saving</button>' : '');
-    } else if (mode === 'up' || mode === 'in' || mode === 'reset') {
-      var up = mode === 'up', rs = mode === 'reset';
-      h = logo + '<h2>' + (up ? 'Create your account' : rs ? 'Reset your password' : 'Sign in') + '</h2>' +
-        (up ? '<p>Your email and password are your account. We\'ll email you a link to confirm your email. Next you\'ll choose a 6-digit code, and that code is what you\'ll type to get in each time, on any device. Your email and password are only the backup.</p>' :
-         rs ? '<p>We\'ll email you a link to set a new password. Then sign in here and you can choose a new code too.</p>' :
-         '<p>Use the email and password for your account.</p>') +
-        '<form data-f="' + mode + '">' +
-        (up ? '<input name="name" placeholder="Your name (shows on the leaderboard)" maxlength="30" autocomplete="nickname" required>' +
-          '<div style="display:flex;gap:10px"><select name="station" aria-label="Station"><option value="">Station…</option><option value="1">Station 1</option><option value="2">Station 2</option></select>' +
-          '<select name="shift" aria-label="Shift"><option value="">Shift…</option><option value="A">A shift</option><option value="B">B shift</option><option value="C">C shift</option></select></div>' : '') +
-        '<input name="email" type="email" placeholder="Email" autocomplete="email" autocapitalize="none" required value="' + esc(note && note.email || '') + '">' +
-        (rs ? '' : '<input name="pw" type="password" placeholder="Password' + (up ? ' (6+ characters)' : '') + '" autocomplete="' + (up ? 'new-password' : 'current-password') + '" required>') +
-        '<button class="btn go">' + (up ? 'Create account' : rs ? 'Send reset email' : 'Sign in') + '</button></form>' +
-        (rs ? '' : '<button class="btn" data-a="google">' + (up ? 'Sign up with Google instead' : 'Continue with Google') + '</button>') + msg() +
-        (mode === 'in' ? '<button class="lnk" data-a="reset">Forgot your password too?</button><br>' : '') +
-        '<button class="lnk" data-a="back">Back</button>';
-    } else if (mode === 'after') {
-      h = logo + '<h2>You\'re signed in' + (note && note.name ? ', ' + esc(note.name) : '') + '</h2><p>Keep your 6-digit code, or choose a new one?</p>' +
-        '<button class="btn go" data-a="keep">Keep my code</button><button class="btn" data-a="newcode">Choose a new code</button>';
+      h = logo + '<h2>' + (mode === 'confirm' ? 'Enter it again' : must() ? 'Your code needs to change' : 'Choose a 6-digit code') + '</h2><p>' +
+        (mode === 'confirm' ? 'Type the same code to confirm it.' : must() ? 'Codes like 123456 or 111111 are too easy to guess, and yours was picked before that rule. Choose a new one to get in. Your progress stays the same.' :
+          'This is how you\'ll open Protocol Quest on this device. It only works on devices you\'ve signed in on.') + '</p>';
+      foot = msg() + (A.unlocked() ? '<button class="lnk" data-a="cancel">Cancel</button>' : '');
+    } else if (mode === 'up' || mode === 'in') {
+      var up = mode === 'up', ag = agencyOf(note && note.v && note.v.agency || rget(LS, 'pq.agency')) || AGENCIES[FIRST_AGENCY];
+      var opt = function (list, a, b) { return list.map(function (x) { return '<option value="' + x + '">' + a + x + b + '</option>' }).join('') };
+      h = logo + '<h2>' + (up ? 'Create your account' : 'Sign in') + '</h2>' + (note && note.why ? '<p>' + esc(note.why) + '</p>' : '') +
+        '<form data-f="' + mode + '">' + agencyField() +
+        (up ? '<label>Name<input name="name" maxlength="30" autocomplete="nickname" required placeholder="Shows on the leaderboard" value="' + field('name') + '"></label>' +
+          '<div style="display:flex;gap:10px"><select name="station" aria-label="Station"><option value="">Station…</option>' + opt(ag.stations, 'Station ', '') + '</select>' +
+          '<select name="shift" aria-label="Shift"><option value="">Shift…</option>' + opt(ag.shifts, '', ' shift') + '</select></div>' : '') +
+        '<label>Email<input name="email" type="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" required value="' + (field('email') || esc(note && note.email || '')) + '"></label>' +
+        '<label>Password<input name="pw" type="password" autocomplete="' + (up ? 'new-password' : 'current-password') + '"' + (up ? ' minlength="8" placeholder="8 characters or more"' : '') + ' enterkeyhint="go" required></label>' + msg() +
+        '<button class="btn go">' + (up ? 'Create account' : 'Sign in') + '</button></form>' +
+        '<button class="btn" data-a="google">' + (up ? 'Sign up with Google' : 'Sign in with Google') + '</button>' +
+        (up ? '<button class="lnk" data-a="in">I already have an account</button><br>' : '<button class="btn" data-a="up">New here? Create an account</button><button class="lnk" data-a="reset">Forgot your password?</button><br>') +
+        backLink() + offline();
+    } else if (mode === 'reset') {
+      h = logo + '<h2>Forgot your password?</h2><p>Enter the email on your account and we\'ll send you a link to choose a new one.</p><form data-f="reset"><label>Email<input name="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" enterkeyhint="send" required value="' + (field('email') || esc(note && note.email || '')) + '"></label>' + msg() +
+        '<button class="btn go">Email me a link</button></form><button class="lnk" data-a="in">Back to sign in</button>';
+    } else if (mode === 'sent') {
+      h = logo + '<h2>Check your email</h2><p>If ' + esc(note.email) + ' has an account, a link is on its way. Open it, choose a new password, then come back and sign in.</p><p>Not there? Look in your spam folder. If you signed up with Google, use the Google button instead.</p>' +
+        '<button class="btn go" data-a="in">Back to sign in</button><button class="btn" data-a="resend" disabled></button><button class="lnk" data-a="reset">Use a different email</button>';
     } else if (mode === 'wait') {
-      h = logo + '<p style="margin-top:18px">Loading your account…</p>';
+      h = logo + '<p style="margin-top:18px">One moment…</p>';
     }
     if (codeMode(mode)) codeScreen(h, foot);
-    else { ui = null; el.innerHTML = '<div class="box">' + h + '</div>' }
+    else { ui = null; el.innerHTML = '<div class="box">' + h + '</div>'; showAgency() }
+    if (mode === 'sent') resendTimer();
     if (note && note.shake) note.shake = false;
   }
+  function offline() { return cloudOk === false ? '<p style="margin-top:14px">Can\'t reach the sign-in server right now.</p><button class="lnk" data-a="guest">Continue without saving</button>' : '' }
+  function showAgency() {
+    var i = el && el.querySelector('[name=agency]'), o = el && el.querySelector('.ag'); if (!i || !o) return;
+    var a = agencyOf(i.value); o.innerHTML = a ? '<b>' + esc(a.name) + '</b>' : i.value.trim().length > 4 ? 'No agency uses that code.' : '';
+  }
+  function resendTimer() {
+    var b = el.querySelector('[data-a=resend]'), n = 30;
+    function s() { if (!b.isConnected) return clearInterval(tick); b.disabled = n > 0; b.textContent = n > 0 ? 'Send it again in ' + n + ' seconds' : 'Send it again'; if (n-- <= 0) clearInterval(tick) }
+    s(); tick = setInterval(s, 1000);
+  }
   function show(m, n) { mode = m; note = n || null; pin = ''; busy = false; render() }
-  function home() { show('lock') }
+  function home() {
+    var l = withCode(); keepOn = false;
+    if (!l.length) { sel = null; return show('in') }
+    if (l.length === 1) return pick(l[0].uid);
+    sel = null; show('who');
+  }
+  function pick(uid) {
+    var a = A.find(uid); if (!a) return home(); sel = uid; keepOn = false;
+    if (a.needpw) return show('in', { relink: 1, email: a.email || '', why: 'There were too many wrong codes for ' + (a.name || 'this account') + '. Sign in with your password to open it again.' });
+    show('lock');
+  }
+  function needsCode() { return must() || (rget(SS, NEWC) && rget(SS, NEWC) === (A.active() || '')) }
+  function must() { return rget(SS, MUST) && rget(SS, MUST) === (A.active() || '') }
 
   function enter(acct, code) {   // the right code was typed for this account
-    tries = 0;
-    var c = cloud();
-    if (acct.relink && !(c && c.uid === acct.uid)) {   // code is right, but this browser lost the sign-in: sign in again with the code
-      if (c && c.codeLogin && code) { show('wait'); return c.codeLogin(code).catch(function (err) { show('lock', { t: c.errorText(err) }) }) }
-      A.switchTo(acct.uid);
-      return show('in', { ok: 1, relink: 1, email: acct.email || '', t: 'Code accepted, but this browser lost your sign-in. Enter your password once to reconnect.' });
+    var c = cloud(), weak = badCode(code);
+    A.upsert({ uid: acct.uid, bad: 0, until: 0 });
+    if (weak) try { rawSet.call(SS, MUST, acct.uid) } catch (e) {}
+    if (keepOn && !weak) A.upsert({ uid: acct.uid, keep: RULES });
+    if ((acct.relink || acct.upgrade) && !(c && c.uid === acct.uid && !c.byCode)) {   // this browser has no full sign-in for the account
+      return show('in', { relink: 1, email: acct.email || '', why: acct.upgrade ? 'One-time step: sign in with your email and password, or Google. After this, your code only works on devices you\'ve signed in on, so nobody can guess their way into your account.' : 'Your code is right, but this browser lost your sign-in. Enter your password once to reconnect.' });
     }
     var switching = A.active() !== acct.uid;
-    A.switchTo(acct.uid); A.markUnlocked(acct.uid);
+    A.switchTo(acct.uid);
+    if (weak) { if (switching) { show('wait'); return location.reload() } return show('setpin') }
+    A.markUnlocked(acct.uid);
     show('hello', { name: acct.name || 'back' });
-    setTimeout(function () { if (switching) location.reload(); else hide() }, switching ? 700 : 900);
+    setTimeout(function () { if (switching) location.reload(); else hide() }, switching ? 600 : 700);
+  }
+  function wrong(a) {
+    var n = (a.bad || 0) + 1;
+    if (n >= 10) { A.upsert({ uid: a.uid, bad: 0, until: 0, needpw: 1, keep: 0 }); return pick(a.uid) }
+    A.upsert({ uid: a.uid, bad: n, until: n % 5 ? 0 : Date.now() + 30000 });
+    show(mode, { t: n % 5 ? 'That code isn\'t right.' : 'Too many wrong codes. Wait 30 seconds.', shake: true });
   }
   function typed(v) {
     if (!codeMode(mode) || busy) return paint();
     v = String(v).replace(/\D/g, '').slice(0, 6);
-    if (mode === 'lock' && Date.now() < lockUntil) return show('lock', { t: 'Too many wrong codes. Wait ' + Math.ceil((lockUntil - Date.now()) / 1000) + ' seconds.' });
+    var asks = mode === 'lock' || mode === 'verify', a = asks && A.find(mode === 'verify' ? A.active() : sel);
+    if (asks && !a) return home();
+    if (asks && Date.now() < (a.until || 0)) return show(mode, { t: 'Too many wrong codes. Wait ' + Math.ceil((a.until - Date.now()) / 1000) + ' seconds.' });
     pin = v; paint();
     if (pin.length < 6) return;
     busy = true;
     var p = pin;
-    if (mode === 'lock') {
-      var accts = withCode();
-      Promise.all(accts.map(function (a) { return hash(p, a.salt) })).then(function (hs) {
-        var m = accts.filter(function (a, i) { return hs[i] === a.h });
-        if (m.length === 1) return enter(m[0], p);
-        if (m.length > 1) { choices = m; return show('choose') }
-        var c = cloud();
-        if (c && c.codeLogin) {   // not saved on this device: ask the server which account the code opens
-          show('wait');
-          return c.codeLogin(p).catch(function (err) { tries++; show('lock', { t: err && err.code === 'pq/no-code' ? (tries >= 3 ? 'Still not matching. You can sign in with your email and password instead.' : 'That code doesn\'t match an account.') : c.errorText(err), shake: true }) });
-        }
-        tries++;
-        if (tries % 5 === 0) { lockUntil = Date.now() + 30000; return show('lock', { t: 'Too many wrong codes. Wait 30 seconds, or sign in with your password.', shake: true }) }
-        show('lock', { t: tries >= 3 ? 'Still not matching. You can sign in with your password instead.' : 'That code doesn\'t match an account on this device.', shake: true });
+    if (asks) {
+      hash(p, a.salt).then(function (h) {
+        if (h !== a.h) return wrong(a);
+        if (mode === 'verify') { A.upsert({ uid: a.uid, bad: 0, until: 0 }); return show('setpin') }
+        enter(a, p);
       });
     } else if (mode === 'setpin') {
-      var c = cloud(), me = c && c.uid;
-      var others = withCode().filter(function (a) { return a.uid !== me });
-      Promise.all(others.map(function (a) { return hash(p, a.salt) })).then(function (hs) {
-        if (others.some(function (a, i) { return hs[i] === a.h })) return show('setpin', { t: 'Someone on this device already uses that code. Pick a different one.', shake: true });
+      var old = A.find(A.active()) || {}, weak = badCode(p);
+      if (weak) return show('setpin', { t: weak + ' Pick another.', shake: true });
+      hash(p, old.salt || '').then(function (h) {
+        if (old.h && h === old.h) return show('setpin', { t: 'That\'s your current code. Pick a different one.', shake: true });
         first = p; show('confirm');
       });
     } else if (mode === 'confirm') {
       if (p !== first) return show('setpin', { t: 'The codes didn\'t match. Try again.', shake: true });
       var s = newSalt();
       hash(p, s).then(function (h) {
-        var c = cloud(), uid = c && c.uid; if (!uid) return home();
-        var pinRec = { h: h, salt: s, c6: 1 };
-        show('wait');
-        var done = function () {
-          var acct = A.upsert({ uid: uid, h: h, salt: s, c6: 1, name: c.displayName() });
-          A.markUnlocked(uid); show('hello', { name: acct.name || '' }); setTimeout(hide, 900);
-        };
-        c.setCode(p, pinRec).then(done, function (err) {
-          if (err && err.code === 'pq/code-taken') return show('setpin', { t: c.errorText(err), shake: true });
-          c.savePin(pinRec).catch(function () {}); done();   // server not ready: the code still works on this device
-        });
+        var c = cloud(), uid = c && c.uid;
+        if (!uid) return show('setpin', { t: 'Still connecting. Try again in a few seconds.' });
+        first = '';
+        var rec = { h: h, salt: s, c6: 1, t: Date.now() };
+        var acct = A.upsert({ uid: uid, h: h, salt: s, c6: 1, pt: rec.t, bad: 0, until: 0, needpw: 0, name: c.displayName() });
+        del(MUST, SS); del(NEWC, SS); A.markUnlocked(uid); c.savePin(rec).catch(function () {});
+        show('hello', { name: acct.name || '' }); setTimeout(hide, 800);
       });
     }
   }
 
+  function values() { var v = {}, f = el.querySelector('form'); if (f) new FormData(f).forEach(function (val, key) { v[key] = key === 'pw' ? String(val) : String(val).trim() }); return v }
+  function carry(n) { return { relink: note && note.relink, forgot: note && note.forgot, why: note && note.why, v: n } }
+  function forgotKind() { return note && (note.forgot ? 'forgot' : note.relink ? 'relink' : 0) }
+  function signIn(kind, v) {
+    var c = cloud(), keep = carry(v), m = mode;
+    function fail(t) { keep.t = t; show(m, keep) }
+    if (!agencyOf(v.agency)) return fail(v.agency ? 'No agency uses that code. Check it with your department.' : 'Enter your agency code first.');
+    if (kind === 'up' && String(v.pw).length < 8) return fail('Use at least 8 characters for the password.');
+    if (!c) return fail('Still connecting. Try again in a second.');
+    v.agency = v.agency.toUpperCase();
+    var p = c.login(kind, v, forgotKind()); show('wait');   // login first: Google's window has to open straight from the tap
+    p.catch(function (err) { fail(c.errorText(err)) });
+  }
+  function sendReset(email) {
+    var c = cloud(); if (!c) return show('reset', { email: email, t: 'Still connecting. Try again in a second.' });
+    show('wait');
+    c.resetPassword(email).then(function () { show('sent', { email: email }) }, function (err) {
+      if (err && err.code === 'auth/user-not-found') return show('sent', { email: email });   // never say whether an email has an account
+      show('reset', { email: email, t: c.errorText(err) });
+    });
+  }
+
   document.addEventListener('click', function (e) {
     if (!el || !el.contains(e.target)) return;
-    var pk = e.target.closest('[data-pick]'); if (pk) return enter(A.find(pk.getAttribute('data-pick')));
+    var pk = e.target.closest('[data-pick]'); if (pk) return pick(pk.getAttribute('data-pick'));
     var a = e.target.closest('[data-a]'); if (!a) return;
-    var act = a.getAttribute('data-a'), c = cloud();
-    if (act === 'up' || act === 'in' || act === 'reset') return show(act);
+    var act = a.getAttribute('data-a'), v = values(), me = A.find(mode === 'verify' ? A.active() : sel) || {};
+    if (act === 'up' || act === 'in') return show(act, { v: v, email: note && note.email });
+    if (act === 'reset') return show('reset', { email: v.email || note && note.email || me.email || '' });
+    if (act === 'resend') return sendReset(note.email);
     if (act === 'back') return home();
-    if (act === 'keep') { var c0 = cloud(); if (c0 && c0.uid) A.markUnlocked(c0.uid); return hide() }
-    if (act === 'newcode') return show('setpin');
+    if (act === 'cancel') return hide();
     if (act === 'guest') { A.markUnlocked('guest'); return hide() }
-    if (act === 'forgot') return show('in', { ok: 1, t: 'Sign in with your email and password (or Google), then you\'ll choose a new code.', forgot: 1 });
-    if (act === 'google') {
-      if (!c) return show(mode, { t: 'Still connecting. Try again in a second.' });
-      c.login('google').catch(function (err) { show(mode, { t: c.errorText(err) }) });
-    }
+    if (act === 'forgot') return show('in', { forgot: 1, email: me.email || '', why: 'Sign in with your email and password, or Google. Then you\'ll choose a new code.' });
+    if (act === 'google') return signIn('google', v);
   });
+  document.addEventListener('input', function (e) { if (el && el.contains(e.target) && e.target.name === 'agency') showAgency() });
+  document.addEventListener('change', function (e) { if (el && el.contains(e.target) && e.target.hasAttribute('data-keep')) keepOn = e.target.checked });
   document.addEventListener('submit', function (e) {
     if (!el || !el.contains(e.target)) return;
     var f = e.target.closest('[data-f]'); if (!f) return; e.preventDefault();
-    var c = cloud(); if (!c) return show(mode, { t: 'Still connecting. Try again in a second.' });
-    var v = {}; new FormData(f).forEach(function (val, key) { v[key] = String(val).trim() });
-    var m = f.getAttribute('data-f'), forgot = note && (note.relink ? 'relink' : note.forgot);
-    var p = m === 'reset' ? c.resetPassword(v.email).then(function () { show('in', { ok: 1, t: 'Check your email for the reset link.' }) })
-      : c.login(m === 'up' ? 'up' : 'in', v, forgot);
-    show('wait');
-    p.catch(function (err) { show(m, { t: c.errorText(err) }) });
+    var v = values(), m = f.getAttribute('data-f');
+    if (m === 'reset') return sendReset(v.email);
+    signIn(m, v);
   });
   document.addEventListener('keydown', function (e) {
     if (!el || !ui || !codeMode(mode) || e.target === ui.input || e.ctrlKey || e.metaKey || e.altKey) return;   // typing works even before the box is clicked
@@ -284,32 +350,49 @@
   var hiddenAt = 0;
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return }
-    if (hiddenAt && Date.now() - hiddenAt > AWAY && withCode().length && A.unlocked() !== 'guest') { del(UNL, SS); if (!mode) show('lock') }
+    if (hiddenAt && Date.now() - hiddenAt > AWAY && withCode().length && A.unlocked() !== 'guest' && !kept()) { del(UNL, SS); if (!mode || mode === 'verify' || mode === 'setpin' || mode === 'confirm') home() }
   });
+  function kept() { var a = A.find(A.active()); return !!(a && a.keep === RULES && a.h && !a.needpw && !a.upgrade && !a.relink) }
 
-  /* called by cloud.js once it knows who is signed in on this device */
+  /* called by cloud.js once it knows who is signed in on this device.
+     remotePin: the code saved with the account, null if it has none, undefined if it couldn't be loaded.
+     fresh: how they just signed in on this screen ('in', 'up', 'google', 'forgot', 'relink'), or nothing. */
   window.PQLock = {
     onAuth: function (u, remotePin, fresh) {
-      if (!u) { if (A.unlocked() !== 'guest' && !(mode === 'up' || mode === 'in' || mode === 'reset')) home(); return }
+      if (!u) { if (A.unlocked() !== 'guest' && (!mode || mode === 'wait')) { if (kept()) return; home() } return }
       var acct = A.upsert({ uid: u.uid, name: u.name || (A.find(u.uid) || {}).name || '' });
-      if (remotePin && remotePin.h && remotePin.c6 && !acct.c6) acct = A.upsert({ uid: u.uid, h: remotePin.h, salt: remotePin.salt, c6: 1 });
-      if (!acct.h || !acct.c6 || fresh === 'forgot') return show('setpin');
-      if (fresh === 'in') { A.markUnlocked(u.uid); return show('after', { name: acct.name }) }
-      if (fresh) { A.markUnlocked(u.uid); show('hello', { name: acct.name }); return setTimeout(hide, 900) }
-      if (A.unlocked() === u.uid) hide(); else if (mode !== 'lock' && mode !== 'hello') home();
+      if (remotePin && remotePin.h && remotePin.c6 && (!acct.c6 || (remotePin.t || 0) > (acct.pt || 0)))   // first time here, or the code was changed on another device
+        acct = A.upsert({ uid: u.uid, h: remotePin.h, salt: remotePin.salt, c6: 1, pt: remotePin.t || 0 });
+      if (fresh) {
+        if (remotePin === undefined && !acct.h) return show('in', { email: acct.email || '', t: 'Couldn\'t load your account. Check your connection and sign in again.' });
+        if (fresh === 'forgot' || !acct.h || !acct.c6) try { rawSet.call(SS, NEWC, u.uid) } catch (e) {}
+        if (needsCode()) return show('setpin');
+        A.markUnlocked(u.uid);
+        show('hello', { name: acct.name });
+        return void setTimeout(hide, 800);
+      }
+      if (A.unlocked() === u.uid) { if (mode === 'wait') hide(); return }
+      if (mode && mode !== 'wait') return;   // they're already typing something
+      if (needsCode()) return show('setpin');
+      // a sign-in with no code yet (sign-up was never finished): the password proves who it is, never just being on this device
+      if (!acct.h || !acct.c6) return show('in', { relink: 1, email: acct.email || '', why: 'Sign in once more to finish setting up your code.' });
+      home();
     },
-    cloudFailed: function () { cloudOk = false; if (mode === 'welcome' || mode === 'wait' || mode === 'lock') home() },
-    changeCode: function () { show('setpin') }
+    changeCode: function () { var a = A.find(A.active()); show(a && a.h ? 'verify' : 'setpin') },
+    signIn: function (m) { show(m || 'in') },
+    lockNow: function () { var u = A.active(); if (u) A.upsert({ uid: u, keep: 0 }); del(UNL, SS); home() },
+    kept: kept
   };
 
-  function needGate() { var u = A.unlocked(); if (u === 'guest') return false; return !(u && u === A.active()) }
+  function needGate() { var u = A.unlocked(); if (u === 'guest') return false; if (kept()) { if (u !== A.active()) A.markUnlocked(A.active()); return false } return !(u && u === A.active()) }
   function start() {
     if (!needGate()) return;
     if (rget(SS, 'pq.fresh')) show('wait');
-    else if (withCode().length) show('lock');
+    else if (needsCode()) show('setpin');
+    else if (withCode().length) home();
     else if (A.active()) show('wait');
-    else show('lock');
-    setTimeout(function () { if (!window.PQCloud) { cloudOk = false; if (mode === 'wait' || mode === 'welcome' || mode === 'lock') home() } }, 8000);
+    else home();
+    setTimeout(function () { if (!window.PQCloud) { cloudOk = false; if (mode === 'wait') home(); else if (mode === 'lock' || mode === 'who' || mode === 'in') render() } }, 8000);
   }
   if (needGate()) { addCss(); document.documentElement.classList.add('pqgate') }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);

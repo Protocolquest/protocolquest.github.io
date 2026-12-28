@@ -169,25 +169,56 @@
     mineEl.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to remove'; return } remove(L[+b.dataset.rm].id); paint() });
     const c = mineEl.querySelector('[data-cp]'); if (c) c.onclick = () => copy('Protocol Quest flags\n\n' + L.map(line).join('\n\n'), mineEl);
   }
-  const rules = uid => `match /flags/{ticket} {
-  function me() {
-    return exists(/databases/$(database)/documents/claims/$(request.auth.uid))
-      ? get(/databases/$(database)/documents/claims/$(request.auth.uid)).data.main
-      : request.auth.uid;
+  /* the site's complete Firestore rules, with this account as the owner */
+  const rules = uid => `rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Signed in with email or Google. The old 6-digit-code sign-ins are shut out.
+    function signedIn() {
+      return request.auth != null
+        && !request.auth.token.get('email', '').matches('.*@pq-codes[.]example[.]com');
+    }
+    function owner() {
+      return signedIn() && request.auth.uid == '${uid}';
+    }
+
+    // Each person's progress: only they can see it or change it.
+    match /users/{id} {
+      allow read, write: if signedIn() && request.auth.uid == id;
+    }
+
+    // Leaderboard: everyone signed in can look, you can only change your own row.
+    match /board/{id} {
+      allow read: if signedIn();
+      allow delete: if signedIn() && request.auth.uid == id;
+      allow create, update: if signedIn() && request.auth.uid == id
+        && request.resource.data.keys().hasOnly(['name','crew','crewKey','xp','level','streak','updatedAt','agency'])
+        && request.resource.data.name.size() <= 30
+        && request.resource.data.crew.size() <= 60;
+    }
+
+    // Left over from the old code sign-in: can only be removed, by the account it opened.
+    match /claims/{id} {
+      allow delete: if signedIn() && (resource == null || resource.data.main == request.auth.uid);
+    }
+
+    // Tickets: anyone signed in can send their own, only the owner can read them.
+    match /flags/{ticket} {
+      function good() {
+        return request.resource.data.from == request.auth.uid
+          && request.resource.data.keys().hasOnly(['from','name','crew','kind','where','title','what','note','detail','at'])
+          && request.resource.data.title.size() <= 400
+          && request.resource.data.what.size() <= 400
+          && request.resource.data.note.size() <= 500
+          && request.resource.data.detail.size() <= 1500;
+      }
+      allow read: if owner();
+      allow create: if signedIn() && good();
+      allow update: if signedIn() && resource.data.from == request.auth.uid && good();
+      allow delete: if owner() || (signedIn() && resource.data.from == request.auth.uid);
+    }
   }
-  function good() {
-    return request.resource.data.from == me()
-      && request.resource.data.keys().hasOnly(['from','name','crew','kind','where','title','what','note','detail','at'])
-      && request.resource.data.title.size() <= 400
-      && request.resource.data.what.size() <= 400
-      && request.resource.data.note.size() <= 500
-      && request.resource.data.detail.size() <= 1500;
-  }
-  allow read: if request.auth != null && me() == '${uid}';
-  allow create: if request.auth != null && good();
-  allow update: if request.auth != null && resource.data.from == me() && good();
-  allow delete: if request.auth != null
-    && (me() == '${uid}' || resource.data.from == me());
 }`;
   let filt = 'all';
   const AREA = { street: 'Streets', crew: 'Streets', drug: 'Drugs', drugq: 'Drugs', rapid: 'Drugs', rx: 'Drugs', formulary: 'Drugs', rhythm: 'Rhythms', call: 'Calls', dest: 'Destinations', chart: 'Destinations', order: 'Page and order games', page: 'Page and order games', blank: 'Page and order games', site: 'Site' };
@@ -202,7 +233,7 @@
       if (!el.isConnected) return;
       const no = e && e.code === 'permission-denied';
       if (!full) { el.innerHTML = ''; return }
-      el.innerHTML = no ? `<p>The inbox isn't open to this account. If you own the site, turn it on once:</p><ol><li>Open your Firebase project, then Firestore Database, then Rules.</li><li>Paste this just below the line that says <b>match /databases/{database}/documents {</b> and leave everything else alone.</li><li>Tap Publish, then come back here and tap Check again.</li></ol><textarea class="fgcode" rows="12" readonly aria-label="Rules to paste">${esc(rules(a.uid()))}</textarea><div class="fgh"><button type="button" class="fgbt y" data-cp>Copy rules</button><button type="button" class="fgbt" data-re>Check again</button></div>` : `<p class="note">Can't load tickets right now.</p><div class="fgh"><button type="button" class="fgbt" data-re>Try again</button></div>`;
+      el.innerHTML = no ? `<p>The inbox isn't open to this account. If you own the site, turn it on once:</p><ol><li>Open your Firebase project, then Firestore Database, then Rules.</li><li>Copy what's there into a note as a backup. Then select all of it and paste this over the top.</li><li>Tap Publish, then come back here and tap Check again.</li></ol><textarea class="fgcode" rows="12" readonly aria-label="Rules to paste">${esc(rules(a.uid()))}</textarea><div class="fgh"><button type="button" class="fgbt y" data-cp>Copy rules</button><button type="button" class="fgbt" data-re>Check again</button></div>` : `<p class="note">Can't load tickets right now.</p><div class="fgh"><button type="button" class="fgbt" data-re>Try again</button></div>`;
       const c = el.querySelector('[data-cp]'); if (c) c.onclick = () => copy(rules(a.uid()), el);
       el.querySelector('[data-re]').onclick = () => { sync(); inbox(el, full) }; return;
     }
@@ -213,7 +244,9 @@
       const L = T.filter(f => filt === 'all' || area(f) === filt);
       el.innerHTML = `<div class="chipsrow">${['all', ...areas].map(x => `<button type="button" class="fchip" data-ar="${esc(x)}" aria-pressed="${filt === x}">${x === 'all' ? 'All' : esc(x)} (${x === 'all' ? T.length : T.filter(f => area(f) === x).length})</button>`).join('')}</div>
         <div class="fgh"><button type="button" class="fgbt y" data-cp ${L.length ? '' : 'disabled'}>Copy ${L.length} for Claude</button><button type="button" class="fgbt" data-re>Refresh</button></div>
-        <div class="fgl">${L.map((f, i) => card(f, `<button type="button" class="fgbt" data-dn="${i}">Done</button>`, esc([f.name, f.crew, new Date(f.at).toLocaleDateString()].filter(Boolean).join(' · ')))).join('') || '<p class="note">No open tickets.</p>'}</div>`;
+        <div class="fgl">${L.map((f, i) => card(f, `<button type="button" class="fgbt" data-dn="${i}">Done</button>`, esc([f.name, f.crew, new Date(f.at).toLocaleDateString()].filter(Boolean).join(' · ')))).join('') || '<p class="note">No open tickets.</p>'}</div>
+        <details style="margin-top:26px"><summary style="cursor:pointer;min-height:44px;font-weight:700">Firebase security rules</summary><p>These are the site's complete rules with your account as the owner. In Firebase, open Firestore, then Rules. Copy what's there into a note as a backup, then select all of it, paste this over the top and tap Publish.</p><textarea class="fgcode" rows="12" readonly aria-label="Complete Firebase rules">${esc(rules(a.uid()))}</textarea><div class="fgh"><button type="button" class="fgbt y" data-rl>Copy rules</button></div></details>`;
+      el.querySelector('[data-rl]').onclick = () => copy(rules(a.uid()), el.querySelector('details'));
       el.querySelectorAll('[data-ar]').forEach(b => b.onclick = () => { filt = b.dataset.ar; draw() });
       el.querySelector('[data-re]').onclick = () => inbox(el, true);
       el.querySelector('[data-cp]').onclick = () => copy('Protocol Quest tickets\n\n' + L.map(f => line(f) + '\n  From: ' + f.name).join('\n\n'), el);

@@ -1,5 +1,17 @@
 [
   {
+    "n": 4,
+    "date": "2026-12-28",
+    "title": "Safer sign-in",
+    "why": "Your code now only works on devices you've signed in on, so nobody can guess their way into your account. Your progress stays the same.",
+    "items": [
+      "On a new device, enter agency code CFD54, then your email and password or Google. After that it's just your 6 digits.",
+      "Some devices will ask for that sign-in once, even if you've used them before. Forgot your password? Tap the link and we'll email you.",
+      "Codes like 123456 are no longer allowed. If yours is one of them, you'll be asked to pick a new one.",
+      "On your own phone, check Keep me signed in to skip the code."
+    ]
+  },
+  {
     "n": 3,
     "date": "2026-12-28",
     "title": "Easier code entry",

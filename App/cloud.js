@@ -5,7 +5,7 @@
    Streets, page games) keeps working offline exactly as before. */
 import { initializeApp, getApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { getAuth, initializeAuth, browserLocalPersistence, indexedDBLocalPersistence, browserPopupRedirectResolver, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
-  updateProfile, sendPasswordResetEmail, deleteUser, sendEmailVerification, signOut, GoogleAuthProvider, signInWithPopup, signInWithRedirect }
+  updateProfile, sendPasswordResetEmail, deleteUser, sendEmailVerification, signOut, GoogleAuthProvider, signInWithPopup }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, query, where, orderBy, limit, getDocs }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
@@ -41,13 +41,13 @@ const putMeta = m => { try { rawSet.call(ls, META, JSON.stringify(m)) } catch (e
 let user = null, mainUid = null, status = 'local', timer = null, busy = false, pending = false, applying = false;
 const listeners = new Set();
 const UID = () => mainUid || (user && user.uid);   // the account's real id, also when signed in with a code
-/* ---------- 6-digit code sign-in ----------
-   Each code is its own small sign-in (a hidden email made from the code). claims/{codeId} says which
-   account that code opens; Firestore rules let it read and write only that account. */
+/* ---------- old code sign-ins ----------
+   A 6-digit code used to be a sign-in of its own (a hidden email made from the code, with claims/{codeId} naming
+   the account it opened), which let anyone guess codes from anywhere. Codes now only unlock a device (lock.js).
+   What's left here moves those devices over: they keep working until the person signs in properly, and the first
+   proper sign-in deletes the old claim so the old way in stops working. Never bring codeLogin back. */
 const CODE_DOMAIN = '@pq-codes.example.com';
 const viaCode = u => !!(u && u.email && u.email.endsWith(CODE_DOMAIN));
-async function sha(t) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join('') }
-async function codeCred(code) { return { email: 'c' + (await sha('protocolquest-code:' + code)).slice(0, 32) + CODE_DOMAIN, pw: 'pq-' + code + '-code' } }
 async function mainOf(u, d) { if (!viaCode(u)) return u.uid; const s = await getDoc(doc(d, 'claims', u.uid)); return s.exists() ? s.data().main : null }
 const emit = () => listeners.forEach(f => { try { f() } catch (e) {} });
 
@@ -108,7 +108,7 @@ let fresh = null;   // 'in' | 'up' | 'forgot' when the person just signed in on 
 try { fresh = sessionStorage.getItem('pq.fresh'); sessionStorage.removeItem('pq.fresh') } catch (e) {}
 async function onSignedIn(au) {
   const u = { uid: UID(), displayName: au.displayName, email: viaCode(au) ? '' : au.email };
-  if (ACC) ACC.upsert(Object.assign({ uid: u.uid, relink: 0 }, u.email ? { email: u.email } : {}));
+  if (ACC) ACC.upsert(Object.assign({ uid: u.uid, relink: 0, upgrade: viaCode(au) ? 1 : 0 }, u.email ? { email: u.email } : {}));
   const m = getMeta();
   if (m.uid && m.uid !== u.uid) { clearLocal(); m.t = 0 }   // safety: never mix two people's progress
   status = 'syncing'; emit();
@@ -118,6 +118,7 @@ async function onSignedIn(au) {
       const r = snap.data();
       const localNewer = m.uid === u.uid && (m.t || 0) > (r.updatedAt || 0);
       lockAuth(u, r.pin || null);
+      if (!viaCode(au)) tidy(r);
       if (localNewer) { m.uid = u.uid; putMeta(m); await push(); return }
       const changed = JSON.stringify(snapshotLocal()) !== JSON.stringify(r.data || {});
       applyRemote(r.data || {});
@@ -129,23 +130,31 @@ async function onSignedIn(au) {
       m.uid = u.uid; putMeta(m);                       // first sign-in: keep what's on this device
       if (!profile().name && u.displayName) setProfile({ name: u.displayName });
       lockAuth(u, null);
-      await push();
+      await push(); tidy({});
     }
   } catch (e) { status = 'error'; m.uid = u.uid; putMeta(m); emit(); lockAuth(u, undefined) }
+}
+
+/* record the agency, and close the old code-only way into this account */
+async function tidy(r) {
+  try { if (r.codeAcct) { await deleteDoc(doc(db, 'claims', r.codeAcct)); await setDoc(doc(db, 'users', UID()), { codeAcct: null }, { merge: true }) } } catch (e) {}
+  try {
+    if (!r.agency) await setDoc(doc(db, 'users', UID()), { agency: ACC ? ACC.agency(UID()) : 'CFD54' }, { merge: true });
+  } catch (e) {}   // tried again next time
 }
 
 function nameOf(u) { return profile().name || (u && u.displayName) || '' }
 function lockAuth(u, pin) {
   const L = window.PQLock; if (!L) return;
   if (!u) return L.onAuth(null);
-  L.onAuth({ uid: u.uid, name: nameOf(u) }, pin || null, fresh);
+  L.onAuth({ uid: u.uid, name: nameOf(u) }, pin, fresh);
   fresh = null;
 }
 onAuthStateChanged(auth, async u => {
   const was = user;
   if (u) {
     let main = null; try { main = await mainOf(u, db) } catch (e) { main = viaCode(u) ? (activeAcct && activeAcct.uid) : u.uid }
-    if (!main) { try { sessionStorage.setItem('pq.signout', '1') } catch (e) {} await signOut(auth); return }   // that code was replaced
+    if (!main) { await signOut(auth).catch(() => {}); return }   // old code sign-in that has been closed: below, this device keeps its progress and asks for the password
     user = u; mainUid = main;
     if (ACC) { ACC.upsert({ uid: main, app: app.name }); if (!ACC.active()) ACC.setActive(main) }
     onSignedIn(u); emit(); return
@@ -166,22 +175,24 @@ onAuthStateChanged(auth, async u => {
    device stay signed in */
 async function login(kind, v, forgot) {
   let cred;
-  if (kind === 'google') { kind = 'in' }
   const slot = 'pq-' + Math.random().toString(36).slice(2, 10);
-  const a2 = authFor(appFor(slot));
-  if (v === undefined) {
-    const pr = new GoogleAuthProvider();
-    cred = await signInWithPopup(a2, pr);
-  } else if (kind === 'up') {
+  const ap = appFor(slot), a2 = authFor(ap);
+  if (kind === 'google') cred = await signInWithPopup(a2, new GoogleAuthProvider());
+  else if (kind === 'up') {
     cred = await createUserWithEmailAndPassword(a2, v.email, v.pw);
     await updateProfile(cred.user, { displayName: v.name });
     try { await sendEmailVerification(cred.user) } catch (e) {}
   } else cred = await signInWithEmailAndPassword(a2, v.email, v.pw);
   const u = cred.user;
+  if (kind !== 'up') {   // right person, wrong agency code: say so instead of opening the wrong department
+    let snap = null; try { snap = await getDoc(doc(getFirestore(ap), 'users', u.uid)) } catch (e) {}
+    if (snap && snap.exists() && (snap.data().agency || 'CFD54') !== v.agency) { await signOut(a2).catch(() => {}); const x = new Error('agency'); x.code = 'pq/agency'; throw x }
+  }
+  try { rawSet.call(ls, 'pq.agency', v.agency) } catch (e) {}
   const hadActive = ACC && ACC.active();
   if (ACC) {
     if (hadActive && hadActive !== u.uid) { ACC.stashActive(); ACC.restore(u.uid) }   // park the last person's progress
-    ACC.upsert({ uid: u.uid, app: slot, name: (v && v.name) || u.displayName || '' });
+    ACC.upsert(Object.assign({ uid: u.uid, app: slot, agency: v.agency, email: u.email || '', relink: 0, upgrade: 0, needpw: 0, bad: 0, until: 0 }, v.name || u.displayName ? { name: v.name || u.displayName } : {}));
     ACC.setActive(u.uid);
   }
   if (kind === 'up' && v && v.name) rawSet.call(ls, 'pq.profile', JSON.stringify(Object.assign(profile(), { name: v.name }, v.station ? { station: v.station } : {}, v.shift ? { shift: v.shift } : {})));
@@ -189,58 +200,20 @@ async function login(kind, v, forgot) {
   location.reload();
 }
 
-async function codeLogin(code) {
-  const slot = 'pq-' + Math.random().toString(36).slice(2, 10);
-  const ap = appFor(slot), a2 = authFor(ap);
-  const k = await codeCred(code);
-  let cred;
-  try { cred = await signInWithEmailAndPassword(a2, k.email, k.pw) }
-  catch (e) { if (e.code === 'auth/invalid-credential' || e.code === 'auth/user-not-found' || e.code === 'auth/wrong-password') { const x = new Error('nocode'); x.code = 'pq/no-code'; throw x } throw e }
-  const main = await mainOf(cred.user, getFirestore(ap));
-  if (!main) { await signOut(a2); const x = new Error('nocode'); x.code = 'pq/no-code'; throw x }
-  if (ACC) {
-    const had = ACC.active();
-    if (had && had !== main) { ACC.stashActive(); ACC.restore(main) }
-    ACC.upsert({ uid: main, app: slot, relink: 0 }); ACC.setActive(main);
-  }
-  try { sessionStorage.setItem('pq.fresh', 'code') } catch (e) {}
-  location.reload();
-}
-/* make this code open the signed-in account on any device; replaces the old code */
-async function setCode(code, pin) {
-  if (!user) throw new Error('signed out');
-  const M = UID(), k = await codeCred(code);
-  const slot = 'pqc-' + Math.random().toString(36).slice(2, 10), ap = appFor(slot), a2 = authFor(ap), d2 = getFirestore(ap);
-  let cu;
-  try { cu = (await createUserWithEmailAndPassword(a2, k.email, k.pw)).user }
-  catch (e) {
-    if (e.code !== 'auth/email-already-in-use') throw e;
-    cu = (await signInWithEmailAndPassword(a2, k.email, k.pw)).user;
-    const s = await getDoc(doc(d2, 'claims', cu.uid));
-    if (s.exists() && s.data().main !== M) { await signOut(a2); const x = new Error('taken'); x.code = 'pq/code-taken'; throw x }
-  }
-  await signOut(a2).catch(() => {});
-  const me = await getDoc(doc(db, 'users', M)).catch(() => null);
-  const old = me && me.exists() ? me.data().codeAcct : null;
-  await setDoc(doc(db, 'claims', cu.uid), { main: M });
-  if (old && old !== cu.uid) await deleteDoc(doc(db, 'claims', old)).catch(() => {});   // the old code stops working
-  await setDoc(doc(db, 'users', M), { pin, codeAcct: cu.uid }, { merge: true });
-}
-
 function setProfile(p) { const cur = profile(); rawSet.call(ls, 'pq.profile', JSON.stringify(Object.assign(cur, p))); const m = getMeta(); m.t = Date.now(); putMeta(m); schedule(300) }
 
 const ERR = {
-  'pq/no-code': 'That code doesn\'t match an account.',
-  'pq/code-taken': 'That code is already taken. Pick a different one.',
-  'permission-denied': 'Code sign-in isn\'t switched on in Firebase yet (Firestore rules).',
+  'pq/agency': 'That account isn\'t with this agency. Check your agency code.',
   'auth/invalid-email': 'That email address doesn\'t look right.',
   'auth/invalid-credential': 'Wrong email or password.',
   'auth/wrong-password': 'Wrong email or password.',
-  'auth/user-not-found': 'No account with that email yet. Tap Create account.',
+  'auth/user-not-found': 'Wrong email or password.',
   'auth/email-already-in-use': 'That email already has an account. Sign in instead.',
-  'auth/weak-password': 'Use at least 6 characters for the password.',
+  'auth/weak-password': 'Use at least 8 characters for the password.',
   'auth/too-many-requests': 'Too many tries. Wait a minute and try again.',
   'auth/network-request-failed': 'No connection. Try again when you have signal.',
+  'auth/popup-blocked': 'Your browser blocked the Google window. Allow pop-ups for this site, or use your email and password.',
+  'auth/cancelled-popup-request': 'Google sign-in was closed before it finished.',
   'auth/popup-closed-by-user': 'Google sign-in was closed before it finished.',
   'auth/unauthorized-domain': 'This website isn\'t on the allowed list in Firebase yet (Authentication → Settings → Authorized domains).',
   'auth/operation-not-allowed': 'This sign-in method isn\'t turned on in Firebase yet.'
@@ -271,20 +244,11 @@ const css = `
 .pqt{display:flex;gap:8px;margin-top:12px}.pqt button{padding:8px 14px;min-height:0;border-radius:99px;font-size:14.5px}.pqt button.on{background:#4da3ff;color:#0f1330;border-color:transparent}`;
 function addCss() { if (document.getElementById('pqa-css')) return; const s = document.createElement('style'); s.id = 'pqa-css'; s.textContent = css; document.head.appendChild(s) }
 
-let mode = 'in', boardTab = 'crew', note = null;
+let boardTab = 'crew', note = null;
 function accountHTML() {
   if (!user) {
-    const up = mode === 'up', rs = mode === 'reset';
-    return `<div class="pqa"><h3>${up ? 'Create your account' : rs ? 'Reset your password' : 'Sign in to save your progress'}</h3>
-    <p>${rs ? 'We\'ll email you a link to set a new password.' : 'Your progress follows you to any device and stays private to you. You stay signed in until you sign out.'}</p>
-    <form class="f" data-pqa="${mode}">
-      ${up ? '<input name="name" placeholder="Display name (shows on the leaderboard)" maxlength="30" autocomplete="nickname" required>' : ''}
-      <input name="email" type="email" placeholder="Email" autocomplete="email" autocapitalize="none" required>
-      ${rs ? '' : `<input name="pw" type="password" placeholder="Password${up ? ' (6+ characters)' : ''}" autocomplete="${up ? 'new-password' : 'current-password'}" required>`}
-      <div class="r"><button class="go">${up ? 'Create account' : rs ? 'Send reset email' : 'Sign in'}</button>${rs ? '' : '<button type="button" data-pqa-google>Continue with Google</button>'}</div>
-    </form>
-    ${note ? `<div class="${note.ok ? 'ok' : 'err'}">${esc(note.t)}</div>` : ''}
-    <div class="r">${up || rs ? '<button class="lnk" data-pqa-mode="in">I already have an account</button>' : '<button class="lnk" data-pqa-mode="up">Create account</button><button class="lnk" data-pqa-mode="reset">Forgot password?</button>'}</div></div>`;
+    return `<div class="pqa"><h3>Save your progress</h3><p>Your progress follows you to any device and stays private to you.</p>
+    <div class="r"><button class="go" data-pqa-sign="in">Sign in</button><button data-pqa-sign="up">Create account</button></div></div>`;
   }
   const p = profile();
   const st = { synced: ['#3ddc84', 'Synced'], syncing: ['#ffd23f', 'Syncing…'], error: ['#ff5a6a', 'Saved on this device — will sync when back online'], local: ['#a6addb', 'Saved on this device'] }[status] || ['#a6addb', ''];
@@ -295,7 +259,7 @@ function accountHTML() {
    <div class="r"><button class="go">Save</button><button type="button" data-pqa-code>Change my 6-digit code</button></div></form>
    ${viaCode(user) || user.emailVerified || (user.providerData || []).some(x => x.providerId === 'google.com') ? '<p>✓ Email verified</p>' : '<p>Your email isn\'t verified yet. Check your inbox for the link, so you can always reset your password.</p><div class="r"><button type="button" data-pqa-verify>Send the link again</button></div>'}
    ${note ? `<div class="${note.ok ? 'ok' : 'err'}">${esc(note.t)}</div>` : ''}
-   <div class="r"><button type="button" data-pqa-out>Sign out of this device</button></div>
+   <div class="r"><button type="button" data-pqa-lock>${window.PQLock && PQLock.kept() ? 'Stop keeping me signed in' : 'Lock or switch person'}</button><button type="button" data-pqa-out>Sign out of this device</button></div>
    <p>Signing out only removes your account from this device. Your progress stays saved in your account.</p>
 </div>
    <div class="pqa"><h3>Leaderboard</h3><p>Only names, station and shift, level, XP and streak are shared. Your progress details stay private.</p>
@@ -324,36 +288,28 @@ document.addEventListener('submit', async e => {
   const f = e.target.closest('[data-pqa]'); if (!f) return; e.preventDefault();
   const v = Object.fromEntries(new FormData(f)); note = null;
   try {
-    if (f.dataset.pqa === 'in') await signInWithEmailAndPassword(auth, v.email.trim(), v.pw);
-    else if (f.dataset.pqa === 'up') { const c = await createUserWithEmailAndPassword(auth, v.email.trim(), v.pw); await updateProfile(c.user, { displayName: v.name.trim() }); setProfile({ name: v.name.trim() }) }
-    else if (f.dataset.pqa === 'reset') { await sendPasswordResetEmail(auth, v.email.trim()); note = { ok: 1, t: 'Check your email for the reset link.' }; mode = 'in' }
-    else if (f.dataset.pqa === 'prof') { setProfile({ name: (v.name || '').trim(), station: v.station || '', shift: v.shift || '' }); note = { ok: 1, t: 'Saved.' } }
+    if (f.dataset.pqa === 'prof') { setProfile({ name: (v.name || '').trim(), station: v.station || '', shift: v.shift || '' }); note = { ok: 1, t: 'Saved.' } }
   } catch (err) { note = { t: msg(err) } }
   render();
 });
 document.addEventListener('click', async e => {
   const t = e.target;
-  const m = t.closest('[data-pqa-mode]'); if (m) { mode = m.dataset.pqaMode; note = null; render(); return }
+  const sg = t.closest('[data-pqa-sign]'); if (sg) { if (window.PQLock) window.PQLock.signIn(sg.dataset.pqaSign); return }
+  if (t.closest('[data-pqa-lock]')) { if (window.PQLock) window.PQLock.lockNow(); return }
   const tb = t.closest('[data-pqa-tab]'); if (tb) { boardTab = tb.dataset.pqaTab; render(); return }
   if (t.closest('[data-pqa-verify]')) { try { await sendEmailVerification(user); note = { ok: 1, t: 'Sent. Check your inbox (and spam).' } } catch (err) { note = { t: msg(err) } } render(); return }
   if (t.closest('[data-pqa-code]')) { if (window.PQLock) window.PQLock.changeCode(); return }
   if (t.closest('[data-pqa-out]')) { await push().catch(() => {}); try { sessionStorage.setItem('pq.signout', '1') } catch (e) {} await signOut(auth); return }   // onAuthStateChanged removes it from this device
-  if (t.closest('[data-pqa-google]')) {
-    const pr = new GoogleAuthProvider(); note = null;
-    try { await signInWithPopup(auth, pr) }
-    catch (err) { if (err.code === 'auth/popup-blocked') { try { await signInWithRedirect(auth, pr) } catch (e2) { note = { t: msg(e2) } } } else note = { t: msg(err) } }
-    render();
-  }
 });
 
 window.PQCloud = {
   mount(el) { addCss(); mounted = el; render() },
   displayName() { return nameOf(user) },
-  login: (kind, v, forgot) => login(kind, kind === 'google' ? undefined : v, forgot),
+  login,
   resetPassword: email => sendPasswordResetEmail(auth, email),
   signOut: () => { try { sessionStorage.setItem('pq.signout', '1') } catch (e) {} return signOut(auth) },
   savePin: pin => user ? setDoc(doc(db, 'users', UID()), { pin }, { merge: true }) : Promise.reject(new Error('signed out')),
-  setCode, codeLogin,
+  get byCode() { return viaCode(user) },
   get uid() { return UID() },
   /* tickets from the ⚑ buttons (flag.js). Anyone signed in can send; Firestore rules let only the owner read. */
   flags: {
