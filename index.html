@@ -1431,6 +1431,7 @@ function vMe(){
   return `<div class="band" style="--c:var(--gold)"><div><h1>${RANKS[Math.min(levelOf(S.xp)-1,RANKS.length-1)]}</h1><p>Level ${levelOf(S.xp)} · ${S.xp.toLocaleString()} XP · ${window.PQCloud&&window.PQCloud.user?'Signed in · progress syncs to your account':syncState==='synced'?'Progress synced to your account':'Progress saved on this device'}</p></div><button class="btn" data-go="mute">${muted?'Sound off':'Sound on'}</button></div>
   <div id="pqAccount"></div>
   <div class="calls" style="margin-top:16px">${[['Day streak',S.streak],['Best streak',S.best],['Cards known',known],['Answers',S.stats.ans],['Accuracy',acc+'%'],['Best combo',S.stats.comboBest],['Calls run',Object.keys(S.calls).length+'/'+CALLS.length],['Rapid best',S.stats.rapidBest]].map(([l,v])=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
+  <p style="margin-top:20px"><a class="btn" href="#news" style="display:block;text-align:center;text-decoration:none">What's new on Protocol Quest</a></p>
   <div id="flagInbox"></div><div id="flagMine"></div>
   <h2 class="sec">Progress by section</h2><div class="plist">${SECS.map(s=>{const c=PROTOS.filter(p=>p.sec===s.id).flatMap(p=>p.cards);const m=mastery(c);return `<a class="prow" href="#sec/${s.id}" style="--c:var(--${s.id});text-decoration:none;color:inherit"><span class="age">${Math.round(m*100)}%</span><div><h3>${esc(s.name)}</h3><div class="meta">${c.filter(x=>boxOf(x.id)>=2).length}/${c.length} cards known<div class="bar mbar"><i style="width:${m*100}%"></i></div></div></div><span class="chev">›</span></a>`}).join('')}</div>
   <h2 class="sec">Badges <small>${Object.keys(S.badges).length}/${BADGES.length}</small></h2><div class="badges">${BADGES.map(([id,n,d,,ic])=>`<div class="bdg ${S.badges[id]?'on':''}"><div class="ic">${svg(ic)}</div><div><b>${esc(n)}</b><small>${esc(d)}</small></div></div>`).join('')}</div>
@@ -1443,10 +1444,11 @@ function route(){
   let html;
   if(!PROTOS.length){return}
   const alias={arcade:'home',rhythms:'home',rapid:'home',practice:'home',calls:'home',book:'home'};const rr=alias[r]||r;
-  if(window.PQX&&PQX.views[rr])html=PQX.views[rr](arg);else if(rr==='book')html=vBook();else if(rr==='sec')html=vSection(arg);else if(rr==='p')html=vProto(arg);else if(rr==='pharm')html=vPharm();else if(rr==='rx')html=arg?vRxMed(arg):vRx();else if(rr==='drug')html=vDrug(arg);else if(rr==='calls')html=vCalls();else if(rr==='me')html=vMe();else if(rr==='inbox')html='<p><a href="#me">← Profile</a></p><h1 style="font-size:34px">Ticket inbox</h1><div id="flagInbox"></div>';else html=vHome();
+  if(window.PQX&&PQX.views[rr])html=PQX.views[rr](arg);else if(rr==='book')html=vBook();else if(rr==='sec')html=vSection(arg);else if(rr==='p')html=vProto(arg);else if(rr==='pharm')html=vPharm();else if(rr==='rx')html=arg?vRxMed(arg):vRx();else if(rr==='drug')html=vDrug(arg);else if(rr==='calls')html=vCalls();else if(rr==='me')html=vMe();else if(rr==='news')html='<p><a href="#me">← Profile</a></p><h1 style="font-size:34px">What\'s new</h1><div id="newsList" style="max-width:680px"></div>';else if(rr==='inbox')html='<p><a href="#me">← Profile</a></p><h1 style="font-size:34px">Ticket inbox</h1><div id="flagInbox"></div>';else html=vHome();
   $('#view').innerHTML=html;
-  if(window.PQFlag){if(rr!=='inbox')$('#view').appendChild(PQFlag.footer(pageFlag(rr,arg)));if($('#flagMine'))PQFlag.mountMine($('#flagMine'));if($('#flagInbox'))PQFlag.inbox($('#flagInbox'),rr==='inbox')}
-  const tab={drug:'home',sec:'home',p:'home',pharm:'home',rx:'home',inbox:'me'}[rr]||rr;
+  if($('#newsList')&&window.PQUpdates)PQUpdates.page($('#newsList'));
+  if(window.PQFlag){if(rr!=='inbox'&&rr!=='news')$('#view').appendChild(PQFlag.footer(pageFlag(rr,arg)));if($('#flagMine'))PQFlag.mountMine($('#flagMine'));if($('#flagInbox'))PQFlag.inbox($('#flagInbox'),rr==='inbox')}
+  const tab={drug:'home',sec:'home',p:'home',pharm:'home',rx:'home',inbox:'me',news:'me'}[rr]||rr;
   document.querySelectorAll('nav.tabs a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.r===tab));
 }
 addEventListener('hashchange',()=>{termFilter='all';route();scrollTo(0,0)});
@@ -1520,4 +1522,5 @@ Promise.all(['protocols.json','pharm.json','scenarios.json'].map(f=>fetch('App/'
 }
 </script>
 <script src="App/games.js?v=1226b"></script>
+<script src="App/updates.js"></script>
 <script type="module" src="App/cloud.js"></script>

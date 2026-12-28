@@ -1,0 +1,33 @@
+[
+  {
+    "n": 3,
+    "date": "2026-12-28",
+    "title": "Easier code entry",
+    "items": [
+      "Tap the boxes on the code screen and your phone's own number keypad opens.",
+      "Your 6-digit code hasn't changed.",
+      "This What's new screen will show up whenever something changes. Past updates are on your Profile page."
+    ]
+  },
+  {
+    "n": 2,
+    "date": "2026-12-27",
+    "title": "Blast is a whole new game",
+    "items": [
+      "Fly a ship and shoot the rock with the right answer. Tap a rock to aim and fire, or use the buttons.",
+      "A wrong rock splits and comes at you. Take too long and a saucer shows up.",
+      "Find it under any protocol. Best scores start over because scoring is now in points."
+    ]
+  },
+  {
+    "n": 1,
+    "date": "2026-12-26",
+    "title": "Flag anything that looks wrong",
+    "why": "Protocol Quest is still a work in progress, and not everything has been double-checked. Flags were added so you can point out mistakes when you find them. Every flag will be reviewed so the problem can be corrected.",
+    "items": [
+      "Tap ⚑ on any card, question, drug, strip, call or street, then pick what's wrong or type it in.",
+      "Your flags are listed on your Profile page.",
+      "Streets: Beaverwood Ln and McDonald Dr now highlight all the way."
+    ]
+  }
+]

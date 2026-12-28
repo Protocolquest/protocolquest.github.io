@@ -13,17 +13,17 @@
     rapid: { btn: 'Flag this dose question', o: [['dose', 'mg/kg dose is wrong'], ['max', 'Max dose is wrong or missing'], ['math', 'Math or rounding is wrong'], ['ind', 'Drug or indication is wrong'], ['choices', 'Answer choices are bad'], OTHER] },
     rhythm: { btn: 'Flag this strip', o: [['strip', "Strip doesn't look like the answer"], ['a', 'Marked rhythm is wrong'], ['read', 'Strip is hard to read'], ['choices', 'Answer choices are bad'], ['x', 'Explanation or CFD treatment is wrong'], OTHER] },
     dest: { btn: 'Flag this destination', o: [['hosp', 'Hospital choice is wrong'], ['cat', 'Patient is in the wrong category'], ['pt', 'Patient description is unclear'], ['cam', 'Air medical note is wrong'], OTHER] },
-    chart: { btn: 'Flag this chart', o: [['cell', 'A √, √2 or ✗ is wrong'], ['hosp', 'Hospital is missing or outdated'], ['col', 'Patient type is wrong'], OTHER], hint: 'Which hospital and patient type?' },
-    order: { btn: 'Flag this order', o: [['ord', 'Steps are in the wrong order'], ['miss', 'A step is missing'], ['extra', "A step doesn't belong"], ['lvl', 'BLS / AEMT / Paramedic level is wrong'], ['sit', 'Situation is wrong or unclear'], ['word', 'Step wording is wrong'], OTHER], hint: 'Which step, and where should it go?' },
+    chart: { btn: 'Flag this chart', o: [['cell', 'A √, √2 or ✗ is wrong'], ['hosp', 'Hospital is missing or outdated'], ['col', 'Patient type is wrong'], OTHER] },
+    order: { btn: 'Flag this order', o: [['ord', 'Steps are in the wrong order'], ['miss', 'A step is missing'], ['extra', "A step doesn't belong"], ['lvl', 'BLS / AEMT / Paramedic level is wrong'], ['sit', 'Situation is wrong or unclear'], ['word', 'Step wording is wrong'], OTHER] },
     call: { btn: 'Flag this decision', o: [['a', 'Marked answer is wrong'], ['choices', 'Answer choices are bad'], ['two', 'More than one answer is right'], ['pt', "Story or vitals don't fit"], ['strip', 'Rhythm on the monitor is wrong'], ['x', 'Explanation is wrong'], ['cfd', "Doesn't match CFD protocol"], OTHER] },
-    page: { btn: 'Flag this page game', o: [['key', 'Book answer is wrong'], ['ok', 'My answer should count'], ['cover', 'A blank covers the wrong thing'], ['blank', "Something shouldn't be blanked"], ['miss', 'Something should be blanked'], ['ord', 'Order rule is wrong'], OTHER], hint: 'Which blank number?' },
+    page: { btn: 'Flag this page game', o: [['key', 'Book answer is wrong'], ['ok', 'My answer should count'], ['cover', 'A blank covers the wrong thing'], ['blank', "Something shouldn't be blanked"], ['miss', 'Something should be blanked'], ['ord', 'Order rule is wrong'], OTHER] },
     blank: { btn: 'Flag this blank', o: [['key', 'Book answer is wrong'], ['ok', 'My answer should count'], ['cover', 'Blank covers the wrong thing'], ['blank', "This shouldn't be blanked"], ['ord', 'Order rule is wrong'], ['label', 'Hint or section label is wrong'], OTHER] },
-    proto: { btn: 'Flag this protocol', o: [['name', 'Name, section or age is wrong'], ['ref', 'Wrong book page'], ['term', 'A term is wrong or missing'], ['refs', 'Procedures or policies list is wrong'], ['drugs', 'Drugs list is wrong'], ['calls', "A call or game doesn't belong here"], OTHER], hint: 'Which one?' },
+    proto: { btn: 'Flag this protocol', o: [['name', 'Name, section or age is wrong'], ['ref', 'Wrong book page'], ['term', 'A term is wrong or missing'], ['refs', 'Procedures or policies list is wrong'], ['drugs', 'Drugs list is wrong'], ['calls', "A call or game doesn't belong here"], OTHER] },
     book: { btn: 'Flag this book page', o: [['ref', 'Wrong page shown'], ['read', 'Page is hard to read'], ['old', 'Page is out of date'], OTHER] },
-    drug: { btn: 'Flag this drug', o: [['ad', 'Adult dose or indication'], ['pd', 'Peds dose or indication'], ['cls', 'Class or mechanism'], ['contra', 'Contraindications'], ['adv', 'Side effects or warnings'], ['onset', 'Onset / duration'], ['int', 'Interactions'], ['pearl', 'Pearls'], ['src', 'Source link'], OTHER], hint: 'What should it say?' },
-    rx: { btn: 'Flag this med', o: [['use', 'Used for'], ['how', 'How it works or class'], ['watch', 'Watch for'], ['ems', 'On a call notes'], ['cfd', 'CFD protocol link or page'], ['src', 'Source link'], OTHER], hint: 'What should it say?' },
-    section: { btn: 'Flag a problem in this section', o: [['miss', 'A protocol is missing'], ['wrong', 'Something is in the wrong section'], ['name', 'Name or page number is wrong'], ['bug', 'A button or game is broken'], OTHER], hint: 'Which one?' },
-    formulary: { btn: 'Flag a problem with this list', o: [['miss', 'A drug is missing'], ['cat', 'Drug is in the wrong category'], ['name', 'Name is wrong'], ['bug', 'A button or quiz is broken'], OTHER], hint: 'Which drug?' },
+    drug: { btn: 'Flag this drug', o: [['ad', 'Adult dose or indication'], ['pd', 'Peds dose or indication'], ['cls', 'Class or mechanism'], ['contra', 'Contraindications'], ['adv', 'Side effects or warnings'], ['onset', 'Onset / duration'], ['int', 'Interactions'], ['pearl', 'Pearls'], ['src', 'Source link'], OTHER] },
+    rx: { btn: 'Flag this med', o: [['use', 'Used for'], ['how', 'How it works or class'], ['watch', 'Watch for'], ['ems', 'On a call notes'], ['cfd', 'CFD protocol link or page'], ['src', 'Source link'], OTHER] },
+    section: { btn: 'Flag a problem in this section', o: [['miss', 'A protocol is missing'], ['wrong', 'Something is in the wrong section'], ['name', 'Name or page number is wrong'], ['bug', 'A button or game is broken'], OTHER] },
+    formulary: { btn: 'Flag a problem with this list', o: [['miss', 'A drug is missing'], ['cat', 'Drug is in the wrong category'], ['name', 'Name is wrong'], ['bug', 'A button or quiz is broken'], OTHER] },
     site: { btn: 'Flag a problem with this page', o: [['bug', 'A button or link is broken'], ['num', 'A number or score is wrong'], ['look', 'Something looks off'], ['typo', 'Typo'], OTHER] },
     crew: { btn: 'Flag this street', o: [['hl', 'Highlighted part of the street'], ['dot', 'Dot on the street'], ['name', 'Street name'], ['box', 'Box number'], OTHER] },
     street: { btn: 'Flag this street', o: [] }
@@ -92,7 +92,7 @@
 .fgo button{border:2px solid #2e3778;background:#0b0f26;color:inherit;border-radius:12px;font:inherit;font-weight:700;font-size:15.5px;min-height:46px;padding:9px 13px;text-align:left;cursor:pointer;overflow-wrap:anywhere}
 .fgo button[aria-pressed=true]{border-color:#ffd23f;background:#33301f;color:#ffd23f}
 .fgi textarea{width:100%;margin-top:9px;padding:11px;background:#0b0f26;color:inherit;border:2px solid #2e3778;border-radius:12px;font:inherit;font-size:16px;resize:vertical}
-.fgi textarea:focus{outline:none;border-color:#7cf3ff}
+.fgi textarea[hidden]{display:none}.fgi textarea:focus{outline:none;border-color:#7cf3ff}
 .fgr{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}
 .fgbt{min-height:48px;border-radius:14px;border:1px solid #2e3778;background:#232a63;color:#f3f5ff;font:inherit;font-weight:800;padding:10px 16px;cursor:pointer}
 .fgbt.y{background:#ffd23f;color:#0f1330;border-color:transparent}.fgbt:disabled{opacity:.4;cursor:default}
@@ -122,20 +122,20 @@
   }
   /* item: {kind, id, where, title, detail, choices} */
   function open(item, after) {
-    const K = KINDS[item.kind], old = find(item.id), on = new Set(old ? old.t : []);
+    const K = KINDS[item.kind], old = find(item.id), on = new Set(old ? old.t : []); if (old && old.note) on.add('other');   // older flags could hold a note without Other
     const { w, close } = sheet(`<h2>What's wrong?</h2><p class="fgs">${esc(item.where)}<br>${esc(cut(item.title, 220))}</p>
       <div class="fgo">${K.o.map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${on.has(k)}">${esc(l)}</button>`).join('')}</div>
-      <textarea rows="2" maxlength="500" aria-label="Details"></textarea>
+      <textarea rows="3" maxlength="500" placeholder="Type what's wrong" aria-label="Type what's wrong" hidden></textarea>
       <div class="fgr"><button type="button" class="fgbt" data-x>Cancel</button><button type="button" class="fgbt y" data-ok>${old ? 'Update flag' : 'Send flag'}</button></div>
       <p class="fgs">Goes to the site owner with your name and shift.</p>`);
     const ta = w.querySelector('textarea'), ok = w.querySelector('[data-ok]'); ta.value = old ? old.note : '';
-    const upd = () => { ok.disabled = !on.size || (on.has('other') && !ta.value.trim()); ta.placeholder = on.has('other') ? "Type what's wrong" : (K.hint || 'What should it be?') + ' (optional)' };
-    w.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const k = b.dataset.k; on.has(k) ? on.delete(k) : on.add(k); b.setAttribute('aria-pressed', on.has(k)); upd(); if (k === 'other' && on.has(k)) ta.focus() });
+    const upd = () => { ta.hidden = !on.has('other'); ok.disabled = !on.size || (on.has('other') && !ta.value.trim()) };
+    w.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const k = b.dataset.k; on.has(k) ? on.delete(k) : on.add(k); b.setAttribute('aria-pressed', on.has(k)); upd(); if (k === 'other' && on.has(k)) { ta.focus(); ta.scrollIntoView({ block: 'nearest' }) } });
     ta.oninput = upd; upd();
     w.querySelector('[data-x]').onclick = close;
     ok.onclick = () => {
       const t = K.o.map(x => x[0]).filter(k => on.has(k));
-      const f = { id: item.id, kind: item.kind, where: item.where, title: cut(item.title, 400), t, what: K.o.filter(x => on.has(x[0])).map(x => x[1]).join(', '), note: ta.value.replace(/\s+/g, ' ').trim(),
+      const f = { id: item.id, kind: item.kind, where: item.where, title: cut(item.title, 400), t, what: K.o.filter(x => on.has(x[0])).map(x => x[1]).join(', '), note: on.has('other') ? ta.value.replace(/\s+/g, ' ').trim() : '',
         detail: cut((item.detail || '') + (on.has('choices') && item.choices ? ' · Choices: ' + item.choices.join(' | ') : ''), 1500), d: day() };
       if (!write(KEY, mine().filter(x => x.id !== f.id).concat(f))) { toast("Couldn't save. This browser's storage is full or off."); return }
       close(); toast('Flag saved'); if (after) after(); paint(); sync();

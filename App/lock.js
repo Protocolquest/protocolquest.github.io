@@ -6,7 +6,7 @@
    - Locks again after 15 minutes away.
    Sign-in itself (email/password or Google) and syncing live in cloud.js (Firebase). */
 (function () {
-  var KEYS = ['pq.state', 'fbq_v1', 'pg.best', 'hz.state', 'pq.age', 'pq.mute', 'pq.profile', 'fbs_crew_name', 'pq.flags', 'pq.flagsent', 'pq.cloud'];
+  var KEYS = ['pq.state', 'fbq_v1', 'pg.best', 'hz.state', 'pq.age', 'pq.mute', 'pq.profile', 'fbs_crew_name', 'pq.flags', 'pq.flagsent', 'pq.seenup', 'pq.cloud'];
   var REG = 'pq.accounts', ACT = 'pq.active', UNL = 'pq.unlocked', AWAY = 15 * 60 * 1000;
   var LS = window.localStorage, SS = window.sessionStorage;
   var rawSet = Storage.prototype.setItem, rawRemove = Storage.prototype.removeItem;
@@ -78,38 +78,60 @@
     '#pqGate .box{width:100%;max-width:400px;text-align:center}' +
     '#pqGate .logo{font-weight:900;font-size:30px;letter-spacing:.3px;margin-bottom:4px}#pqGate .logo span{color:#ffd23f}' +
     '#pqGate h2{margin:14px 0 4px;font-size:21px;font-weight:800}#pqGate p{margin:4px 0;color:#a6addb;font-weight:600;font-size:15px}' +
-    '#pqGate .dots{display:flex;gap:14px;justify-content:center;margin:20px 0}#pqGate .dots i{width:16px;height:16px;border-radius:50%;border:2px solid #7cf3ff}#pqGate .dots i.on{background:#7cf3ff}' +
-    '#pqGate .dots.bad{animation:pqshake .35s}@keyframes pqshake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}' +
-    '#pqGate .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;max-width:290px;margin:0 auto}' +
-    '#pqGate .pad button{height:64px;width:72px;margin:0 auto;border-radius:50%;border:0;background:#232a63;color:#f3f5ff;font:inherit;font-size:26px;font-weight:700;cursor:pointer;box-shadow:none}' +
-    '#pqGate .pad button:active{background:#4da3ff;color:#0f1330}#pqGate .pad .x{background:transparent;font-size:22px}' +
+    '#pqGate.top{align-items:flex-start;padding-top:max(24px,9vh)}' +
+    '#pqGate .code{position:relative;display:block;max-width:330px;margin:18px auto 6px}' +
+    '#pqGate .cells{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}#pqGate .cells i{height:58px;border-radius:14px;border:2px solid #2e3778;background:#141a3e;display:grid;place-items:center}' +
+    '#pqGate .cells i.on::after{content:"";width:15px;height:15px;border-radius:50%;background:#7cf3ff}' +
+    '#pqGate .code input:focus+.cells i.cur{border-color:#7cf3ff;box-shadow:0 0 0 3px rgba(124,243,255,.25)}' +
+    '#pqGate .code.bad .cells{animation:pqshake .35s}@keyframes pqshake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}@media(prefers-reduced-motion:reduce){#pqGate .code.bad .cells{animation:none}}' +
     '#pqGate .btn{display:block;width:100%;margin-top:12px;padding:14px;border-radius:14px;border:1px solid #2e3778;background:#232a63;color:#f3f5ff;font:inherit;font-weight:800;font-size:16px;cursor:pointer;box-shadow:none}' +
     '#pqGate .btn.go{background:#4da3ff;color:#0f1330;border-color:transparent}' +
     '#pqGate .lnk{background:none;border:0;color:#7cf3ff;font:inherit;font-weight:700;text-decoration:underline;padding:8px;cursor:pointer;margin-top:8px;box-shadow:none}' +
     '#pqGate input{width:100%;box-sizing:border-box;margin-top:10px;padding:13px 14px;border-radius:14px;border:2px solid #2e3778;background:#141a3e;color:#f3f5ff;font:inherit;font-weight:700;font-size:16px}' +
     '#pqGate select{flex:1;margin-top:10px;padding:13px 10px;border-radius:14px;border:2px solid #2e3778;background:#141a3e;color:#f3f5ff;font:inherit;font-weight:700;font-size:16px}' +
     '#pqGate input:focus{outline:none;border-color:#4da3ff}' +
+    '#pqGate .code input{position:absolute;inset:0;z-index:1;width:100%;height:100%;margin:0;padding:0;border:0;background:transparent;color:transparent;caret-color:transparent;font-size:16px;text-align:center;cursor:pointer}#pqGate .code input::selection{background:transparent}' +
     '#pqGate .err{margin-top:12px;background:#41202a;color:#ffd0d6;border-radius:12px;padding:10px 12px;font-weight:700;font-size:14.5px}' +
     '#pqGate .ok{margin-top:12px;background:#173d2b;color:#bff3d6;border-radius:12px;padding:10px 12px;font-weight:700;font-size:14.5px}' +
     '#pqGate .hi{font-size:28px;font-weight:900;margin-top:18px}#pqGate .hi span{color:#ffd23f}';
   var cssEl = null;
   function addCss() { if (cssEl) return; cssEl = document.createElement('style'); cssEl.textContent = css; (document.head || document.documentElement).appendChild(cssEl) }
 
-  var el, mode, pin = '', first = '', note = null, tries = 0, lockUntil = 0, cloudOk = null, choices = null;
+  var el, mode, pin = '', first = '', note = null, tries = 0, lockUntil = 0, cloudOk = null, choices = null, busy = false;
   function ensure() {
     if (el) return;
     addCss(); document.documentElement.classList.add('pqgate');
     el = document.createElement('div'); el.id = 'pqGate'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
     (document.body || document.documentElement).appendChild(el);
   }
-  function hide() { if (el) { el.remove(); el = null } document.documentElement.classList.remove('pqgate'); mode = null }
+  function hide() { if (el) { el.remove(); el = null; ui = null } document.documentElement.classList.remove('pqgate'); mode = null }
   function cloud() { return window.PQCloud }
   var logo = '<div class="logo">Protocol <span>Quest</span></div>';
-  function keypad() {
-    return '<div class="dots' + (note && note.shake ? ' bad' : '') + '">' + [0, 1, 2, 3, 4, 5].map(function (i) { return '<i class="' + (i < pin.length ? 'on' : '') + '"></i>' }).join('') + '</div>' +
-      '<div class="pad">' + ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map(function (k) {
-        return k === '' ? '<span></span>' : '<button type="button" data-k="' + k + '" class="' + (k === '⌫' ? 'x' : '') + '" aria-label="' + (k === '⌫' ? 'Delete' : k) + '">' + k + '</button>'
-      }).join('') + '</div>';
+  /* One real number box under six cells. Tapping it opens the phone's own number keypad
+     (inputmode numeric, plus the pattern older iPhones need). The box is never rebuilt while
+     someone is typing, because removing it would close the keypad. */
+  var ui = null;
+  function codeMode(m) { return m === 'lock' || m === 'setpin' || m === 'confirm' }
+  function codeUI() {
+    if (ui && el.contains(ui.input)) return ui;
+    el.innerHTML = '<div class="box"><div class="hd"></div><label class="code"><input type="text" inputmode="numeric" pattern="[0-9]*" name="pq-code" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="6-digit code"><span class="cells" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span></label><div class="ft" aria-live="polite"></div></div>';
+    var q = function (s) { return el.querySelector(s) };
+    ui = { hd: q('.hd'), code: q('.code'), input: q('.code input'), cells: el.querySelectorAll('.cells i'), ft: q('.ft') };
+    ui.input.addEventListener('input', function () { typed(ui.input.value) });
+    return ui;
+  }
+  function paint() {
+    if (!ui) return;
+    if (ui.input.value !== pin) ui.input.value = pin;
+    for (var i = 0; i < 6; i++) ui.cells[i].className = (i < pin.length ? 'on' : '') + (i === Math.min(pin.length, 5) ? ' cur' : '');
+  }
+  function codeScreen(head, foot) {
+    codeUI(); ui.hd.innerHTML = head; ui.ft.innerHTML = foot; ui.code.classList.remove('bad');
+    if (note && note.shake) { void ui.code.offsetWidth; ui.code.classList.add('bad') }
+    paint();
+    // phones only open the keypad from a tap; computers can start typing right away
+    var tapped = navigator.userActivation && navigator.userActivation.isActive, mouse = window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches;
+    if ((tapped || mouse) && document.activeElement !== ui.input) ui.input.focus({ preventScroll: true });
   }
   function msg() { return note && note.t ? '<div class="' + (note.ok ? 'ok' : 'err') + '">' + esc(note.t) + '</div>' : '' }
   function withCode() { return A.list().filter(function (a) { return a.h && a.c6 }) }
@@ -117,9 +139,11 @@
   function render() {
     if (!mode) return hide();
     ensure();
-    var h = '';
+    el.classList.toggle('top', codeMode(mode) || (mode === 'wait' && !!ui));
+    if (mode === 'wait' && ui) { ui.ft.innerHTML = '<p>Checking your code…</p>'; return }   // keeps the keypad open
+    var h = '', foot = '';
     if (mode === 'lock') {
-      h = logo + '<h2>Type your code to get into Protocol Quest</h2><p>Enter your 6-digit code</p>' + keypad() + msg() +
+      h = logo + '<h2>Type your code to get into Protocol Quest</h2><p>Tap the boxes and enter your 6-digit code</p>'; foot = msg() +
         (tries >= 3 ? '<button class="btn go" data-a="in">Sign in with your email and password instead</button>' : '') +
         '<button class="btn' + (tries >= 3 ? '' : ' go') + '" data-a="up">New here? Create an account</button>' +
         '<button class="lnk" data-a="forgot">Forgot your code? Sign in with your email and password</button>' +
@@ -130,7 +154,7 @@
       h = logo + '<div class="hi">Welcome back, <span>' + esc(note && note.name || '') + '</span></div>';
     } else if (mode === 'setpin' || mode === 'confirm') {
       h = logo + '<h2>' + (mode === 'setpin' ? 'Choose a 6-digit code' : 'Enter it again') + '</h2><p>' +
-        (mode === 'setpin' ? 'This is how you get in every time, on any phone or computer. Keep it to yourself: anyone with your code can open your account.' : 'Type the same code to confirm it.') + '</p>' + keypad() + msg();
+        (mode === 'setpin' ? 'This is how you get in every time, on any phone or computer. Keep it to yourself: anyone with your code can open your account.' : 'Type the same code to confirm it.') + '</p>'; foot = msg();
     } else if (mode === 'welcome') {
       h = logo + '<h2>Create an account to save your progress</h2><p>Your XP, streaks and study progress are saved to your account and follow you to any device. You\'ll pick a 4-digit code to get in.</p>' +
         '<button class="btn go" data-a="up">Create an account</button><button class="btn" data-a="in">I already have an account</button>' + msg() +
@@ -157,10 +181,11 @@
     } else if (mode === 'wait') {
       h = logo + '<p style="margin-top:18px">Loading your account…</p>';
     }
-    el.innerHTML = '<div class="box">' + h + '</div>';
+    if (codeMode(mode)) codeScreen(h, foot);
+    else { ui = null; el.innerHTML = '<div class="box">' + h + '</div>' }
     if (note && note.shake) note.shake = false;
   }
-  function show(m, n) { mode = m; note = n || null; pin = ''; render() }
+  function show(m, n) { mode = m; note = n || null; pin = ''; busy = false; render() }
   function home() { show('lock') }
 
   function enter(acct, code) {   // the right code was typed for this account
@@ -176,12 +201,13 @@
     show('hello', { name: acct.name || 'back' });
     setTimeout(function () { if (switching) location.reload(); else hide() }, switching ? 700 : 900);
   }
-  function digit(k) {
-    if (k === '⌫') { pin = pin.slice(0, -1); return render() }
-    if (pin.length >= 6) return;
+  function typed(v) {
+    if (!codeMode(mode) || busy) return paint();
+    v = String(v).replace(/\D/g, '').slice(0, 6);
     if (mode === 'lock' && Date.now() < lockUntil) return show('lock', { t: 'Too many wrong codes. Wait ' + Math.ceil((lockUntil - Date.now()) / 1000) + ' seconds.' });
-    pin += k; render();
+    pin = v; paint();
     if (pin.length < 6) return;
+    busy = true;
     var p = pin;
     if (mode === 'lock') {
       var accts = withCode();
@@ -226,7 +252,6 @@
 
   document.addEventListener('click', function (e) {
     if (!el || !el.contains(e.target)) return;
-    var k = e.target.closest('[data-k]'); if (k) return digit(k.getAttribute('data-k'));
     var pk = e.target.closest('[data-pick]'); if (pk) return enter(A.find(pk.getAttribute('data-pick')));
     var a = e.target.closest('[data-a]'); if (!a) return;
     var act = a.getAttribute('data-a'), c = cloud();
@@ -253,8 +278,8 @@
     p.catch(function (err) { show(m, { t: c.errorText(err) }) });
   });
   document.addEventListener('keydown', function (e) {
-    if (!el || !(mode === 'lock' || mode === 'setpin' || mode === 'confirm')) return;
-    if (/^[0-9]$/.test(e.key)) digit(e.key); else if (e.key === 'Backspace') digit('⌫');
+    if (!el || !ui || !codeMode(mode) || e.target === ui.input || e.ctrlKey || e.metaKey || e.altKey) return;   // typing works even before the box is clicked
+    if (/^[0-9]$/.test(e.key)) { e.preventDefault(); ui.input.focus(); typed(pin + e.key) } else if (e.key === 'Backspace') { e.preventDefault(); ui.input.focus(); typed(pin.slice(0, -1)) }
   });
   var hiddenAt = 0;
   document.addEventListener('visibilitychange', function () {
