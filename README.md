@@ -3,6 +3,7 @@
 Study game for the Crowley FD protocol book, plus Streets (FireBox street maps) and Crew Battle.
 
 - `index.html`: Protocol Quest home
-- `app/`: game code and protocol data
-- `pages/`: protocol book page images
-- `streets/`: Streets study game and Crew Battle (`streets/maps/` holds the box maps)
+- `App/`: game code and protocol data
+- `Fill/`: Fill in the page game (protocol book pages with the answers blanked out)
+- `Pages/`: protocol book page images
+- `Streets/`: Streets study game and Crew Battle (`Streets/Maps/` holds the box maps)
