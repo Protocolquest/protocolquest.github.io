@@ -1,0 +1,27 @@
+# Runs Tools/check.js after every upload to main, including files added on github.com.
+# If it finds a problem the run fails, and GitHub emails whoever made the upload.
+name: Protocol Quest check
+on:
+  push:
+    branches: [main]
+permissions: {}
+jobs:
+  check:
+    name: Check the upload
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Get the site and its history
+        run: git clone --quiet "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" site && git -C site checkout --quiet "$GITHUB_SHA"
+      - name: Run the checker
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          cd site
+          # compare with the version before this upload (or the previous commit if that version is gone)
+          git cat-file -e "$BEFORE^{commit}" 2>/dev/null || BEFORE=HEAD~1
+          status=0
+          node Tools/check.js --base="$BEFORE" > report.txt || status=$?
+          cat report.txt
+          { echo '```'; cat report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $status

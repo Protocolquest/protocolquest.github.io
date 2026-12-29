@@ -7,7 +7,9 @@
    Exit code 2 = the checker itself couldn't run.   --all lists every ID instead of a short summary.
 
    "Before" means the live site: origin/main, refreshed from GitHub first. Older versions in the git
-   history are compared too, as notes. To compare with something else: --base=<branch or commit> */
+   history are compared too, as notes. To compare with something else: --base=<branch or commit>
+   After an upload, GitHub runs this by itself with --base set to the version before that upload
+   (.github/workflows/check.yml), because by then the live site is already the new version. */
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path'), vm = require('vm');
 const { spawnSync } = require('child_process');
@@ -259,7 +261,7 @@ const NOW = idsFrom(DATA, html);
 
 /* the live site, to compare with */
 const wanted = (process.argv.find(a => a.startsWith('--base=')) || '').slice(7);
-const base = wanted || 'origin/main';
+const base = wanted || 'origin/main', WAS = wanted ? 'was there before' : 'is on the live site';
 let offline = false;
 if (!wanted && git(['fetch', '--quiet', 'origin', 'main:refs/remotes/origin/main']).status !== 0)
   offline = true;
@@ -278,6 +280,10 @@ function idsAt(ref) {
   return idsFrom(data, show(ref, 'index.html'));
 }
 const LIVE = sha ? idsAt(sha) : {};
+/* If a data file was already broken in that version, use the last version of it that could be read.
+   Otherwise the upload that repairs the file could drop ids without anyone noticing. */
+for (const [kind, [file]] of Object.entries(KINDS)) if (sha && !LIVE[kind] && show(sha, file) != null)
+  for (const h of git(['log', '--format=%H', sha, '--', file, 'index.html']).stdout.split('\n').filter(Boolean)) if ((LIVE[kind] = idsAt(h)[kind])) break;
 
 section('Duplicate IDs');
 function duplicates(list) {
@@ -319,7 +325,7 @@ else {
   for (const [kind, list] of Object.entries(LIVE)) {
     liveSets[kind] = new Set((list || []).map(x => x[0]));
     if (!list && show(sha, KINDS[kind][0]) != null) note(`Could not read the ${kind} IDs on the live site`);
-    for (const [id, label] of list || []) if (isGone(kind, id)) problem(`${kind} ID ${id} is on the live site but missing now: ${label}`);
+    for (const [id, label] of list || []) if (isGone(kind, id)) problem(`${kind} ID ${id} ${WAS} but missing now: ${label}`);
   }
   // ids that were already lost before the live version
   const past = git(['log', '--format=%H %cs', sha, '--', ...ID_FILES, 'index.html']).stdout.trim().split('\n').filter(Boolean);
@@ -335,7 +341,7 @@ else {
   }
   summarize(lost, note);
   if (git(['rev-parse', '--is-shallow-repository']).stdout.trim() === 'true') note('This copy of the repo has a shortened history, so older removals may not show');
-  cur.info = `compared with ${wanted || 'the live site'} (${sha.slice(0, 7)}) and ${past.length} older versions`;
+  cur.info = `compared with ${wanted ? 'the version before' : 'the live site'} (${sha.slice(0, 7)}) and ${past.length} older versions`;
 }
 
 /* ---------- 6. saved-progress keys ---------- */
@@ -349,7 +355,7 @@ KEYF.forEach((f, i) => {
   if (!k) return problem(`Could not find the KEYS list in ${f}`);
   for (const x of new Set(k.filter((x, j) => k.indexOf(x) !== j))) problem(`${f} lists ${x} twice`);
   const old = sha && keysIn(show(sha, f));
-  for (const x of old || []) if (!k.includes(x)) problem(`${f}: ${x} is in KEYS on the live site but missing now, so that progress would stop being saved`);
+  for (const x of old || []) if (!k.includes(x)) problem(`${f}: ${x} ${WAS.replace(/^(is|was)/, '$1 in KEYS')} but missing now, so that progress would stop being saved`);
 });
 if (cloud && lock) {
   for (const k of cloud) if (!lock.includes(k)) problem(`${k} is in App/cloud.js but not in App/lock.js`);
@@ -372,5 +378,5 @@ for (const s of SECTIONS) {
   for (const m of s.notes) console.log('    note          ' + m);
 }
 if (untracked.size) console.log(`\nNot added to git yet, so not part of a push: ${[...untracked].join(', ')}`);
-console.log(`\n${total ? plural(total, 'problem') + ' found. Do not push yet.' : 'No new problems.'}${liveN ? ` ${plural(liveN, 'duplicate ID')} already on the live site.` : ''}`);
+console.log(`\n${total ? plural(total, 'problem') + (wanted ? ' found.' : ' found. Do not push yet.') : 'No new problems.'}${liveN ? ` ${plural(liveN, 'duplicate ID')} already ${wanted ? 'there before' : 'on the live site'}.` : ''}`);
 process.exitCode = total ? 1 : 0;
