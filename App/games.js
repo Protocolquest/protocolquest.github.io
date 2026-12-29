@@ -236,7 +236,7 @@ document.getElementById('view').addEventListener('click',e=>{
     if(m==='ast')return startAst(cards);if(m==='match')return startMatch(cards);if(m==='swipe')return startSwipe(cards);}
 });
 function best(key,score,higher=true){const st=PQ.S();st.arcade=st.arcade||{};const k=key+'_'+src;const old=st.arcade[k];if(old==null||(higher?score>old:score<old)){st.arcade[k]=score;PQ.save();return true}return false}
-const distract=(card,cards,n=3)=>{const home=cards.filter(c=>c.id!==card.id&&c.a!==card.a);return PQ.buildDis(card.a,shuffle(home).slice(0,40),n)};
+const distract=(card,cards,n=3)=>{const wr=PQ.written(card,n);if(wr)return wr;const home=cards.filter(c=>c.id!==card.id&&c.a!==card.a);return PQ.buildDis(card.a,shuffle(home).slice(0,40),n)};
 
 /* ---- Blast: fly the ship, shoot the rock carrying the right answer ---- */
 (function(){if(document.getElementById('pq-blast-css'))return;const st=document.createElement('style');st.id='pq-blast-css';st.textContent=`

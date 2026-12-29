@@ -344,6 +344,31 @@ else {
   cur.info = `compared with ${wanted ? 'the version before' : 'the live site'} (${sha.slice(0, 7)}) and ${past.length} older versions`;
 }
 
+/* ---------- written wrong answers ---------- */
+/* A card can carry its own wrong answers in `w`. The app only uses the list if at least 3 are usable. */
+section('Written wrong answers');
+{
+  const plain = s => s.toLowerCase().replace(/\s+/g, ' ').trim().replace(/[.\s]+$/, '');
+  let n = 0;
+  for (const p of DATA['App/protocols.json'] || []) for (const c of p.cards || []) {
+    if (!Object.hasOwn(c, 'w')) continue;
+    n++;
+    const where = `card ${c.id}, "${c.q}" in ${protoName(p)}`;
+    if (!Array.isArray(c.w)) { problem(`${where}: w has to be a list of 3 wrong answers`); continue }
+    const seen = new Set();
+    let usable = 0;
+    for (const x of c.w) {
+      if (typeof x !== 'string' || !x.trim()) { problem(`${where}: one wrong answer is blank or isn't text`); continue }
+      if (plain(x) === plain(c.a)) { problem(`${where}: the wrong answer "${x}" is the same as the right answer`); continue }
+      if (seen.has(plain(x))) { problem(`${where}: the wrong answer "${x}" is listed twice`); continue }
+      seen.add(plain(x)); usable++;
+      if (c.a.length <= 70 && x.length > 70) note(`${where}: the wrong answer "${x}" is over 70 characters, so it may not fit in the games`);
+    }
+    if (usable < 3) problem(`${where}: has ${usable} usable wrong answer${usable === 1 ? '' : 's'}, and needs at least 3`);
+  }
+  cur.info = `${n} card${n === 1 ? '' : 's'} with their own`;
+}
+
 /* ---------- 6. saved-progress keys ---------- */
 section('Saved-progress KEYS');
 const ONLY_IN_LOCK = ['pq.cloud'];     // on purpose

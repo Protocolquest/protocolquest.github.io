@@ -577,7 +577,16 @@ function drugDis(card,cand){
   mutate(card.a).forEach(x=>{if(out.length<3)add(x)});
   return out.length>=3?shuffle(out.slice(0,3)):null;
 }
+/* written wrong answers: a card can carry its own in `w` (3 or more). Without a usable list, returns null and they're borrowed from other cards as usual */
+function written(card,n=3){
+  if(!Array.isArray(card.w))return null;
+  const seen=new Set([card.a.trim().toLowerCase()]);
+  const ok=card.w.filter(x=>{const k=typeof x==='string'?x.trim().toLowerCase():'';if(!k||seen.has(k))return false;seen.add(k);return true});
+  return ok.length>=3?shuffle(ok).slice(0,n):null;
+}
 function cardQ(card,pool,color){
+  const wr=written(card);
+  if(wr){const opts=shuffle([card.a,...wr]);return {q:card.q,o:opts,c:[opts.indexOf(card.a)],x:card.n?card.n:'',card,color}}
   const at=atoms(card.a);
   if(at&&Math.random()<.75){
     const correct=shuffle(at).slice(0,Math.min(4,at.length));
@@ -950,6 +959,7 @@ function gradeW(input,ans){
 
 /* ----- single-answer MC for Learn / Test ----- */
 function singleMC(card,pool){
+  const wr=written(card);if(wr){const opts=shuffle([card.a,...wr]);return {o:opts,c:opts.indexOf(card.a)}}
   const num=/\d/.test(card.a);const home=protoOf.get(card.id);
   const cand=shuffle(pool.filter(o=>o.id!==card.id&&o.a&&o.a.toLowerCase()!==card.a.toLowerCase()));
   cand.sort((x,y)=>(protoOf.get(x.id)===home?0:1)-(protoOf.get(y.id)===home?0:1)||(/\d/.test(y.a)===num)-(/\d/.test(x.a)===num)||Math.abs(x.a.length-card.a.length)-Math.abs(y.a.length-card.a.length));
@@ -957,7 +967,7 @@ function singleMC(card,pool){
   const opts=shuffle([card.a,...dis.slice(0,3)]);
   return {o:opts,c:opts.indexOf(card.a)};
 }
-function tfQ(card,pool){const truth=Math.random()<.5;let shown=card.a;if(!truth){const d=buildDis(card.a,shuffle(pool.filter(o=>o.id!==card.id&&o.a!==card.a)).slice(0,30),1)[0];if(d)shown=d}return {shown,truth:shown===card.a}}
+function tfQ(card,pool){const truth=Math.random()<.5;let shown=card.a;if(!truth){const d=(written(card,1)||buildDis(card.a,shuffle(pool.filter(o=>o.id!==card.id&&o.a!==card.a)).slice(0,30),1))[0];if(d)shown=d}return {shown,truth:shown===card.a}}
 
 /* ================= LEARN ================= */
 function startLearn(key,opts={}){
@@ -1510,7 +1520,7 @@ function showPages(title,a,b){
 $('#mClose').onclick=()=>{$('#modal').hidden=true;$('#mBody').innerHTML=''};
 
 function finishCustom(name,score,nb,xp,again,color){if(nb)confetti();openPlay(head(1,color)+`<div class="gut"><div class="stage res" style="--c:${color}"><div class="big">${esc(score)}</div><h2>${nb?'New personal best!':esc(name)}</h2><div class="row"><div class="stat"><b>+${xp}</b><span>XP</span></div><div class="stat"><b>${S.streak}</b><span>day streak</span></div></div><div class="pfoot" style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button class="btn" data-act="quit">Done</button><button class="btn go" data-act="again">Play again</button></div></div></div>`);G={type:'done',again,color}}
-window.PQ={buildDis,mutate,esc,shuffle,pick,svg,IC,S:()=>S,save,addXP,good,bad,beep,toast,confetti,openPlay,closePlay,head,startQuiz,PROTOS:()=>PROTOS,DRUGS:()=>DRUGS,drugCards,SECS,SEC,route,setG:x=>{G=x},getG:()=>G,finishCustom,asked,cardF,quizF};
+window.PQ={buildDis,written,mutate,esc,shuffle,pick,svg,IC,S:()=>S,save,addXP,good,bad,beep,toast,confetti,openPlay,closePlay,head,startQuiz,PROTOS:()=>PROTOS,DRUGS:()=>DRUGS,drugCards,SECS,SEC,route,setG:x=>{G=x},getG:()=>G,finishCustom,asked,cardF,quizF};
 /* ---------------- load ---------------- */
 fetch('App/rx.json').then(r=>r.ok?r.json():[]).then(x=>{RX=Array.isArray(x)?x:[];if(PROTOS.length)route()}).catch(()=>{});
 Promise.all(['protocols.json','pharm.json','scenarios.json'].map(f=>fetch('App/'+f).then(r=>r.json()))).then(([p,ph,sc])=>{
@@ -1521,6 +1531,6 @@ Promise.all(['protocols.json','pharm.json','scenarios.json'].map(f=>fetch('App/'
 }).catch(()=>{$('#view').innerHTML='<p class="empty">Couldn’t load the protocol data. Reload to try again.</p>'});
 }
 </script>
-<script src="App/games.js?v=1226b"></script>
+<script src="App/games.js?v=1229a"></script>
 <script src="App/updates.js"></script>
 <script type="module" src="App/cloud.js"></script>
