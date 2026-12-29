@@ -27,6 +27,8 @@ A push to main goes live to real users.
 - Public repo: no passwords, patient info or member details.
 
 ## Before saying done
+- Before every push, run `node Tools/check.js` and show
+  Tristan the result. Don't push with any PROBLEM showing.
 - Check that JSON parses and scripts have no errors.
 - Test at iPhone and iPad sizes, with existing progress.
 - Add user-facing changes to the top of App/updates.json.
