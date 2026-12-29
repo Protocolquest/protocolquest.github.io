@@ -1,5 +1,16 @@
 [
   {
+    "n": 6,
+    "date": "2026-12-28",
+    "title": "Usernames",
+    "why": "Sign-in now starts with your agency code, then a username and your 6-digit code. Your progress stays the same.",
+    "items": [
+      "You'll be asked to pick a username. It can't be an email.",
+      "The first time you use a new device, confirm it's you with your email and account password, or Google. After that it's just your username and 6 digits.",
+      "Forgot your username or password? Tap the links on the sign-in page."
+    ]
+  },
+  {
     "n": 5,
     "date": "2026-12-28",
     "title": "New Wide Complex Tachycardia question",

@@ -198,6 +198,16 @@ service cloud.firestore {
         && request.resource.data.crew.size() <= 60;
     }
 
+    // Usernames: one owner each inside an agency. Signed-in people can check one, nobody can list them or take someone else's.
+    match /usernames/{id} {
+      allow get: if signedIn();
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid','agency','name'])
+        && request.resource.data.name.matches('[a-z0-9._]{3,20}')
+        && id == request.resource.data.agency + '_' + request.resource.data.name;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
     // Left over from the old code sign-in: can only be removed, by the account it opened.
     match /claims/{id} {
       allow delete: if signedIn() && (resource == null || resource.data.main == request.auth.uid);

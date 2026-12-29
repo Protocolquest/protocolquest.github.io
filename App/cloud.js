@@ -117,7 +117,7 @@ async function onSignedIn(au) {
     if (snap.exists()) {
       const r = snap.data();
       const localNewer = m.uid === u.uid && (m.t || 0) > (r.updatedAt || 0);
-      lockAuth(u, r.pin || null);
+      lockAuth(u, r.pin || null, await namesFor(au, r));
       if (!viaCode(au)) tidy(r);
       if (localNewer) { m.uid = u.uid; putMeta(m); await push(); return }
       const changed = JSON.stringify(snapshotLocal()) !== JSON.stringify(r.data || {});
@@ -129,7 +129,7 @@ async function onSignedIn(au) {
     } else {
       m.uid = u.uid; putMeta(m);                       // first sign-in: keep what's on this device
       if (!profile().name && u.displayName) setProfile({ name: u.displayName });
-      lockAuth(u, null);
+      lockAuth(u, null, await namesFor(au, {}));
       await push(); tidy({});
     }
   } catch (e) { status = 'error'; m.uid = u.uid; putMeta(m); emit(); lockAuth(u, undefined) }
@@ -144,10 +144,30 @@ async function tidy(r) {
 }
 
 function nameOf(u) { return profile().name || (u && u.displayName) || '' }
-function lockAuth(u, pin) {
+/* usernames: usernames/{AGENCY_name} holds the owner's uid, so two people in one agency can't share one */
+async function claimName(name) {
+  const agency = ACC ? ACC.agency(UID()) : 'CFD54', ref = doc(db, 'usernames', agency + '_' + name);
+  const s = await getDoc(ref), taken = () => { const x = new Error('taken'); x.code = 'pq/taken'; return x };
+  if (s.exists() && s.data().uid !== UID()) throw taken();
+  if (!s.exists()) try { await setDoc(ref, { uid: UID(), agency, name }) } catch (e) { const n = await getDoc(ref); if (n.exists()) throw taken(); throw e }
+  await setDoc(doc(db, 'users', UID()), { username: name }, { merge: true });
+  if (ACC) ACC.upsert({ uid: UID(), user: name });
+}
+/* what the sign-in screen needs to know about this account's username. can = Firestore is ready to save one */
+async function namesFor(au, r) {
+  if (r.username) return { name: r.username, can: true };
+  if (viaCode(au)) return { can: false };
+  let want = ''; try { want = sessionStorage.getItem('pq.want') || '' } catch (e) {}
+  try {
+    if (want) { try { await claimName(want); try { sessionStorage.removeItem('pq.want') } catch (e) {} return { name: want, can: true } } catch (e) { if (e.code !== 'pq/taken') throw e } }
+    else await getDoc(doc(db, 'usernames', 'CFD54_' + UID()));
+    return { can: true };
+  } catch (e) { return { can: false } }   // rules not published yet, or offline: ask another time
+}
+function lockAuth(u, pin, names) {
   const L = window.PQLock; if (!L) return;
   if (!u) return L.onAuth(null);
-  L.onAuth({ uid: u.uid, name: nameOf(u) }, pin, fresh);
+  L.onAuth({ uid: u.uid, name: nameOf(u) }, pin, fresh, names);
   fresh = null;
 }
 onAuthStateChanged(auth, async u => {
@@ -192,11 +212,11 @@ async function login(kind, v, forgot) {
   const hadActive = ACC && ACC.active();
   if (ACC) {
     if (hadActive && hadActive !== u.uid) { ACC.stashActive(); ACC.restore(u.uid) }   // park the last person's progress
-    ACC.upsert(Object.assign({ uid: u.uid, app: slot, agency: v.agency, email: u.email || '', relink: 0, upgrade: 0, needpw: 0, bad: 0, until: 0 }, v.name || u.displayName ? { name: v.name || u.displayName } : {}));
+    ACC.upsert(Object.assign({ uid: u.uid, app: slot, agency: v.agency, rem: v.rem, email: u.email || '', relink: 0, upgrade: 0, needpw: 0, bad: 0, until: 0 }, v.name || u.displayName ? { name: v.name || u.displayName } : {}));
     ACC.setActive(u.uid);
   }
   if (kind === 'up' && v && v.name) rawSet.call(ls, 'pq.profile', JSON.stringify(Object.assign(profile(), { name: v.name }, v.station ? { station: v.station } : {}, v.shift ? { shift: v.shift } : {})));
-  try { sessionStorage.setItem('pq.fresh', forgot === 'relink' ? 'relink' : forgot ? 'forgot' : kind) } catch (e) {}
+  try { sessionStorage.setItem('pq.fresh', forgot === 'relink' || forgot === 'fuser' ? forgot : forgot ? 'forgot' : kind) } catch (e) {}
   location.reload();
 }
 
@@ -205,9 +225,9 @@ function setProfile(p) { const cur = profile(); rawSet.call(ls, 'pq.profile', JS
 const ERR = {
   'pq/agency': 'That account isn\'t with this agency. Check your agency code.',
   'auth/invalid-email': 'That email address doesn\'t look right.',
-  'auth/invalid-credential': 'Wrong email or password.',
-  'auth/wrong-password': 'Wrong email or password.',
-  'auth/user-not-found': 'Wrong email or password.',
+  'auth/invalid-credential': 'Wrong email or account password.',
+  'auth/wrong-password': 'Wrong email or account password.',
+  'auth/user-not-found': 'Wrong email or account password.',
   'auth/email-already-in-use': 'That email already has an account. Sign in instead.',
   'auth/weak-password': 'Use at least 8 characters for the password.',
   'auth/too-many-requests': 'Too many tries. Wait a minute and try again.',
@@ -253,10 +273,10 @@ function accountHTML() {
   const p = profile();
   const st = { synced: ['#3ddc84', 'Synced'], syncing: ['#ffd23f', 'Syncing…'], error: ['#ff5a6a', 'Saved on this device — will sync when back online'], local: ['#a6addb', 'Saved on this device'] }[status] || ['#a6addb', ''];
   return `<div class="pqa"><h3>${esc(p.name || user.displayName || 'Your account')}</h3>
-   <p><span class="dot" style="background:${st[0]}"></span>${st[1]} · ${viaCode(user) ? 'Signed in with your code' : esc(user.email || '')}</p>
+   <p><span class="dot" style="background:${st[0]}"></span>${st[1]} · ${ACC && (ACC.find(UID()) || {}).user ? esc(ACC.find(UID()).user) + ' · ' : ''}${viaCode(user) ? 'Signed in with your code' : esc(user.email || '')}</p>
    <form class="f" data-pqa="prof"><input name="name" placeholder="Display name" maxlength="30" value="${esc(p.name || user.displayName || '')}"><div class="r" style="margin-top:0"><select name="station" style="flex:1">${['<option value="">Station…</option>', ...STATIONS.map(x => `<option value="${x}" ${p.station === x ? 'selected' : ''}>Station ${x}</option>`)].join('')}</select>
    <select name="shift" style="flex:1">${['<option value="">Shift…</option>', ...SHIFTS.map(x => `<option value="${x}" ${p.shift === x ? 'selected' : ''}>${x} shift</option>`)].join('')}</select></div>
-   <div class="r"><button class="go">Save</button><button type="button" data-pqa-code>Change my 6-digit code</button></div></form>
+   <div class="r"><button class="go">Save</button><button type="button" data-pqa-code>Change my 6-digit password</button></div></form>
    ${viaCode(user) || user.emailVerified || (user.providerData || []).some(x => x.providerId === 'google.com') ? '<p>✓ Email verified</p>' : '<p>Your email isn\'t verified yet. Check your inbox for the link, so you can always reset your password.</p><div class="r"><button type="button" data-pqa-verify>Send the link again</button></div>'}
    ${note ? `<div class="${note.ok ? 'ok' : 'err'}">${esc(note.t)}</div>` : ''}
    <div class="r"><button type="button" data-pqa-lock>${window.PQLock && PQLock.kept() ? 'Stop keeping me signed in' : 'Lock or switch person'}</button><button type="button" data-pqa-out>Sign out of this device</button></div>
@@ -305,7 +325,7 @@ document.addEventListener('click', async e => {
 window.PQCloud = {
   mount(el) { addCss(); mounted = el; render() },
   displayName() { return nameOf(user) },
-  login,
+  login, claimName,
   resetPassword: email => sendPasswordResetEmail(auth, email),
   signOut: () => { try { sessionStorage.setItem('pq.signout', '1') } catch (e) {} return signOut(auth) },
   savePin: pin => user ? setDoc(doc(db, 'users', UID()), { pin }, { merge: true }) : Promise.reject(new Error('signed out')),
