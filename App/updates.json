@@ -1,5 +1,15 @@
 [
   {
+    "n": 9,
+    "date": "2026-12-30",
+    "title": "Hospital destinations",
+    "why": "The destination cards and game now match the approved hospital list on page 10.",
+    "items": [
+      "28 destination cards had a wrong hospital or patient type, or were missing one. They're fixed.",
+      "In the destination game and Destination Chart, John Peter Smith and THR Fort Worth Harris no longer count for major burns, and Parkland no longer counts for obstetrical emergencies."
+    ]
+  },
+  {
     "n": 8,
     "date": "2026-12-30",
     "title": "15-year-old trauma patients",
