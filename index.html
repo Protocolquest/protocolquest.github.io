@@ -1395,7 +1395,7 @@ function vRxMed(id){
 function vPharm(){
   const cats=['All',...new Set(DRUGS.map(d=>d.cat))];
   const ds=DRUGS.filter(d=>pharmCat==='All'||d.cat===pharmCat);
-  return `<div class="band" style="--c:var(--pharm)"><div><h1>Drug Formulary</h1><p>Indications &amp; doses from your Drug Dose Anki Cards doc; mechanism from your formulary doc; class, onset, side effects, extra contraindications, warnings and interactions from StatPearls and FDA DailyMed labels.</p></div></div>
+  return `<div class="band" style="--c:var(--pharm)"><div><h1>Drug Formulary</h1><p>Indications &amp; doses from CFD Algorithm Drugs; mechanism from your formulary doc; class, onset, side effects, extra contraindications, warnings and interactions from StatPearls and FDA DailyMed labels.</p></div></div>
   <p style="margin-top:10px"><a href="#home">← Protocols</a></p>
   <h2 class="sec">Study the whole formulary</h2>${masteryHTML(DRUGS.flatMap(drugCards)).replace('<div class="mbars"','<div class="mbars" style="margin-top:10px"')}${modesHTML('f:all')}
   <h2 class="sec">Peds dose math</h2><div class="drills"><button class="drill" data-go="rapid">Rapid Fire<small>60 seconds of random kids, real CFD mg/kg doses and caps · best ${S.stats.rapidBest}</small></button></div>
@@ -1406,7 +1406,7 @@ function vPharm(){
 }
 function vDrug(id){
   const d=DRUGS.find(x=>x.id===id);if(!d)return vPharm();
-  const tbl=age=>{const rs=d.doses.filter(r=>r.age===age);if(!rs.length)return '';return `<div class="psec"><h3>${age==='A'?'Adult':'Pediatric'} indications &amp; doses <span class="badge">CFD · your dose doc</span></h3><div class="scroll"><table class="doses stack"><thead><tr><th>Indication</th><th>Dose</th><th>Repeat</th><th>Max</th><th>Notes</th></tr></thead><tbody>${rs.map(r=>`<tr><td data-l="For">${esc((r.form!==d.name&&r.form!=='Oxygen'?r.form+' — ':'')+r.ind)}</td><td class="d" data-l="Dose">${esc(r.dose)}</td><td data-l="Repeat">${esc(r.rep||'—')}</td><td data-l="Max">${esc(r.max||'—')}</td><td class="n" data-l="Notes">${esc(r.notes).replace(/‼️/g,'<span class="flag">⚠</span>')}</td></tr>`).join('')}</tbody></table></div></div>`};
+  const tbl=age=>{const rs=d.doses.filter(r=>r.age===age);if(!rs.length)return '';return `<div class="psec"><h3>${age==='A'?'Adult':'Pediatric'} indications &amp; doses <span class="badge">CFD · Algorithm Drugs</span></h3><div class="scroll"><table class="doses stack"><thead><tr><th>Indication</th><th>Dose</th><th>Repeat</th><th>Max</th><th>Notes</th></tr></thead><tbody>${rs.map(r=>`<tr><td data-l="For">${esc((r.form!==d.name&&r.form!=='Oxygen'?r.form+' — ':'')+r.ind)}</td><td class="d" data-l="Dose">${esc(r.dose)}</td><td data-l="Repeat">${esc(r.rep||'—')}</td><td data-l="Max">${esc(r.max||'—')}</td><td class="n" data-l="Notes">${esc(r.notes).replace(/‼️/g,'<span class="flag">⚠</span>')}</td></tr>`).join('')}</tbody></table></div></div>`};
   const list=(a)=>a.length?'<ul>'+a.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>':'<p class="note">Not stated by source.</p>';
   return `<p><a href="#pharm">← Drug Formulary</a></p><div><div class="band" style="--c:var(--pharm)"><div><h1>${esc(d.name)}</h1><p>${esc(d.brand)} · ${esc(d.cat)}</p></div></div>
   </div>
