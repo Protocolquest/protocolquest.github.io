@@ -1,5 +1,18 @@
 [
   {
+    "n": 10,
+    "date": "2026-12-30",
+    "title": "Street map corrections",
+    "why": "Streets were checked against house addresses and Google Maps. Your saved scores move to the new names.",
+    "items": [
+      "Box 406: Teresa St is the side street off Irene Dr, and Linda St, Ben St and Thomas Ave are on the right roads.",
+      "Canoe Way, Horn St and Scuttle Dr are fixed in 300, 301 and 304, Leeward Ln in 301, and Gardenia Cir and Saltgrass Dr in 304.",
+      "Box 303: Kiowa Lance no longer covers part of Bus Rte 1187.",
+      "Boxes 100 and 103: N Beverly St becomes Monarch Ave at the line between the two boxes.",
+      "New names: Richwood St (202, 207), E and W Briar Cir (302), Arnold Ct (101, 301), Maplewood Ln (303), Alpine Ln (206) and Palomino Blvd the whole way (306, 405)."
+    ]
+  },
+  {
     "n": 9,
     "date": "2026-12-30",
     "title": "Hospital destinations",
