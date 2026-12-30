@@ -1,5 +1,20 @@
 [
   {
+    "n": 11,
+    "date": "2026-12-30",
+    "title": "Clearer questions and more complete protocols",
+    "why": "Your progress stays the same.",
+    "items": [
+      "Rhythm games: the Wenckebach note said atropine was okay. It now matches page 84: no atropine in 2nd- or 3rd-degree block.",
+      "Peds traumatic arrest cards now give the right compression depth: 1.5 inches for infants, 2 inches for children.",
+      "Treatment Order has the paths that were missing, such as an eye out of the socket and in-between carbon monoxide levels.",
+      "Treatment Order was checked against the protocol book. Missing steps were added.",
+      "14 new Fill the Page pages, 18 new cards and 7 new call questions. In calls, the right answer is no longer almost always choice A.",
+      "Excited delirium call: ketamine is now 500 mg max total, not per dose.",
+      "Most questions now have their own wrong choices instead of ones borrowed from other cards, and about 340 questions are easier to understand."
+    ]
+  },
+  {
     "n": 10,
     "date": "2026-12-30",
     "title": "Street map corrections",
