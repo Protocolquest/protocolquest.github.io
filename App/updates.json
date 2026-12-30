@@ -1,5 +1,19 @@
 [
   {
+    "n": 7,
+    "date": "2026-12-30",
+    "title": "Every question checked",
+    "why": "All the cards, calls and page games were checked against the CFD protocols, and drug doses against Algorithm Drugs.",
+    "items": [
+      "Wrong and incomplete answers are fixed, and many questions are easier to read.",
+      "Removed answer choices that were just the right answer in different words.",
+      "The pregnancy seizure calls now give midazolam first, then magnesium, as the protocol does.",
+      "Mental health crisis cards now say every patient goes to the ED for medical clearance.",
+      "Stroke blood pressure treatment now reads SBP over 200 everywhere.",
+      "The two flagged questions are fixed: burn or trauma level activation (Adult General Trauma) and pediatric trauma centers (Air Evacuation)."
+    ]
+  },
+  {
     "n": 6,
     "date": "2026-12-28",
     "title": "Usernames",
