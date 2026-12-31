@@ -397,9 +397,14 @@ let PROTOS=[],DRUGS=[],CALLS=[],CARDS=new Map(),RAPID=[];
 const RANKS=['Probie','EMT','EMT-B Pro','AEMT','Paramedic','Senior Medic','FTO','Lieutenant','Captain','Battalion Chief','Deputy Chief','Medical Director'];
 const lvXP=n=>50*n*(n+1); // xp needed to reach level n+1
 const levelOf=xp=>{let n=0;while(xp>=lvXP(n+1))n++;return n+1};
-const blank=()=>({v:1,recent:[],xp:0,streak:0,best:0,last:'',days:{},box:{},seen:{},badges:{},calls:{},stats:{ans:0,right:0,cards:0,rapidBest:0,comboBest:0},daily:'',updatedAt:0});
+const blank=()=>({v:1,recent:[],xp:0,streak:0,best:0,last:'',days:{},box:{},seen:{},badges:{},calls:{},stats:{ans:0,right:0,cards:0,rapidBest:0,comboBest:0},daily:'',updatedAt:0,split:1});
+/* Three pairs of drug cards used to share one id, so they shared progress. The second card of each pair now has its own id
+   ("cid" in App/pharm.json) and starts with the progress the pair had. Done once per account (split:1), and only in memory:
+   writing it here, before the account has synced, could replace newer progress from another device. */
+const DCPAIR={'dc:fent:36:ation: dose?':'dc:fent:peds-sedation','dc:dph:48:ction: dose?':'dc:dph:adult-dystonic','dc:txa:43: yrs): dose?':'dc:txa:peds-over-12'};
+const loadState=r=>{const s=Object.assign(blank(),r);if(!r.split)for(const [a,b] of Object.entries(DCPAIR))for(const m of [s.box,s.learn])if(m&&m[a]!==undefined&&m[b]===undefined)m[b]=m[a];return s};
 let S=blank();
-try{const raw=localStorage.getItem('pq.state');if(raw)S=Object.assign(blank(),JSON.parse(raw))}catch(e){}
+try{const raw=localStorage.getItem('pq.state');if(raw)S=loadState(JSON.parse(raw))}catch(e){}
 let dbRef=null,syncTimer=null,writing=false,dirty=false,syncState='local';
 function save(){
   S.updatedAt=Date.now();
@@ -422,7 +427,7 @@ async function flush(){
     const snap=await dbRef.get();
     if(snap.exists&&!snap.metadata?.fromCache){
       const r=snap.data()||{};
-      if((r.updatedAt||0)>(S.updatedAt||0)){S=Object.assign(blank(),JSON.parse(JSON.stringify(r)));try{localStorage.setItem('pq.state',JSON.stringify(S))}catch(e){};syncState='synced';hud();route();}
+      if((r.updatedAt||0)>(S.updatedAt||0)){S=loadState(JSON.parse(JSON.stringify(r)));try{localStorage.setItem('pq.state',JSON.stringify(S))}catch(e){};syncState='synced';hud();route();}
       else if((S.updatedAt||0)>(r.updatedAt||0)){dirty=true;flush()}
       else syncState='synced';
     }else if(!snap.exists&&S.updatedAt){dirty=true;flush()}
@@ -1504,9 +1509,9 @@ function quick(k,t){
   if(k==='reset'){if(t.dataset.sure){S=blank();save();hud();route();toast('x','Progress reset')}else{t.dataset.sure=1;t.textContent='Tap again to confirm reset'}return}
 }
 function drugCards(d){
-  const c=[];const mk=(q,a,n)=>c.push({id:'dc:'+d.id+':'+q.length+':'+q.slice(-12),q,a,n});
+  const c=[];const mk=(q,a,n,cid)=>c.push({id:'dc:'+d.id+':'+(cid||q.length+':'+q.slice(-12)),q,a,n}); // cid: set on a dose when two questions would get the same id
   mk(`${d.name}: drug class?`,d.cls);mk(`${d.name}: mechanism of action?`,d.moa);
-  d.doses.forEach(r=>mk(`${r.age==='P'?'Pediatric':'Adult'} ${r.form} — ${r.ind}: dose?`,r.dose,[r.rep&&'Repeat: '+r.rep,r.max&&'Max: '+r.max,r.notes].filter(Boolean).join(' · ')));
+  d.doses.forEach(r=>mk(`${r.age==='P'?'Pediatric':'Adult'} ${r.form} — ${r.ind}: dose?`,r.dose,[r.rep&&'Repeat: '+r.rep,r.max&&'Max: '+r.max,r.notes].filter(Boolean).join(' · '),r.cid));
   if(d.contra_cfd.length)mk(`${d.name}: CFD contraindications?`,d.contra_cfd.join(' · '));
   if(d.adverse.length)mk(`${d.name}: side effects?`,d.adverse.join(' · '));
   if(d.onset)mk(`${d.name}: onset / duration?`,d.onset);
