@@ -1,5 +1,15 @@
 [
   {
+    "n": 14,
+    "date": "2026-12-30",
+    "title": "Burleson streets on boxes 402 and 404",
+    "why": "Your saved scores stay the same.",
+    "items": [
+      "Boxes 402 and 404 now have the Burleson streets around the edge of the map. They show up in Whole page and Study map, not in the red box tests.",
+      "The faint printed names on those streets are gone from the blank maps, so they no longer give away the answer."
+    ]
+  },
+  {
     "n": 13,
     "date": "2026-12-30",
     "title": "Drug card progress fixed",
