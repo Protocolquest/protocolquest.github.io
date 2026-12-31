@@ -174,49 +174,74 @@
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Signed in with email or Google. The old 6-digit-code sign-ins are shut out.
-    function signedIn() {
+    // The old 6-digit-code sign-ins are shut out for good.
+    function real() {
       return request.auth != null
         && !request.auth.token.get('email', '').matches('.*@pq-codes[.]example[.]com');
     }
+    // Whose progress this sign-in opens. A username + code sign-in has a made-up address, and claims says who it belongs to.
+    function claim() { return /databases/$(database)/documents/claims/$(request.auth.uid); }
+    function me() {
+      return request.auth.token.get('email', '').matches('.*@pq-users[.]example[.]com') && exists(claim())
+        ? get(claim()).data.main : request.auth.uid;
+    }
+    function signedIn() {
+      return real() && me() != 'closed';
+    }
+    // Only the owner's own email or Google sign-in. A 6-digit code never counts, so guessing it opens nothing here.
     function owner() {
-      return signedIn() && request.auth.uid == '${uid}';
+      return real() && request.auth.uid == '${uid}';
     }
 
     // Each person's progress: only they can see it or change it.
     match /users/{id} {
-      allow read, write: if signedIn() && request.auth.uid == id;
+      allow read, write: if signedIn() && me() == id;
     }
 
     // Leaderboard: everyone signed in can look, you can only change your own row.
     match /board/{id} {
       allow read: if signedIn();
-      allow delete: if signedIn() && request.auth.uid == id;
-      allow create, update: if signedIn() && request.auth.uid == id
+      allow delete: if signedIn() && me() == id;
+      allow create, update: if signedIn() && me() == id
         && request.resource.data.keys().hasOnly(['name','crew','crewKey','xp','level','streak','updatedAt','agency'])
         && request.resource.data.name.size() <= 30
         && request.resource.data.crew.size() <= 60;
     }
 
-    // Usernames: one owner each inside an agency. Signed-in people can check one, nobody can list them or take someone else's.
+    // Usernames: one owner each inside an agency. The sign-in page has to look one up before anyone is signed in,
+    // so a single name can be read by anyone. Only the owner can list them.
     match /usernames/{id} {
-      allow get: if signedIn();
-      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['uid','agency','name'])
-        && request.resource.data.name.matches('[a-z0-9._]{3,20}')
-        && id == request.resource.data.agency + '_' + request.resource.data.name;
-      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+      function shape() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['uid','agency','name','v','door'])
+          && d.name.matches('[a-z0-9._]{3,20}')
+          && id == d.agency + '_' + d.name;
+      }
+      allow get: if true;
+      allow list: if owner();
+      allow create: if signedIn() && request.resource.data.uid == me() && shape();
+      allow update: if (owner() || (signedIn() && resource.data.uid == me()))
+        && request.resource.data.uid == resource.data.uid && shape();
+      allow delete: if signedIn() && resource.data.uid == me();
     }
 
-    // Left over from the old code sign-in: can only be removed, by the account it opened.
+    // Which progress a username + code sign-in opens. A sign-in can only point at an account whose username names it.
     match /claims/{id} {
-      allow delete: if signedIn() && (resource == null || resource.data.main == request.auth.uid);
+      allow get: if real() && (request.auth.uid == id || owner() || resource == null || resource.data.main == me());
+      allow create: if (owner() && request.resource.data.main == 'closed')
+        || (real() && request.auth.uid == id
+          && (request.resource.data.main == 'closed'
+            || (get(/databases/$(database)/documents/usernames/$(request.resource.data.u)).data.door == id
+              && get(/databases/$(database)/documents/usernames/$(request.resource.data.u)).data.uid == request.resource.data.main)));
+      allow update: if request.resource.data.main == 'closed'
+        && (owner() || (signedIn() && resource.data.main == me()));
+      allow delete: if signedIn() && resource != null && resource.data.main == request.auth.uid;
     }
 
     // Tickets: anyone signed in can send their own, only the owner can read them.
     match /flags/{ticket} {
       function good() {
-        return request.resource.data.from == request.auth.uid
+        return request.resource.data.from == me()
           && request.resource.data.keys().hasOnly(['from','name','crew','kind','where','title','what','note','detail','at'])
           && request.resource.data.title.size() <= 400
           && request.resource.data.what.size() <= 400
@@ -225,11 +250,22 @@ service cloud.firestore {
       }
       allow read: if owner();
       allow create: if signedIn() && good();
-      allow update: if signedIn() && resource.data.from == request.auth.uid && good();
-      allow delete: if owner() || (signedIn() && resource.data.from == request.auth.uid);
+      allow update: if signedIn() && resource.data.from == me() && good();
+      allow delete: if owner() || (signedIn() && resource.data.from == me());
     }
   }
 }`;
+  /* owner only: look up a username, or give someone a one-time code */
+  function freshCode() { let c; do { c = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0') } while (/^(\d)\1+$|^(\d\d)\2+$|^(\d{3})\3$/.test(c) || '01234567890'.includes(c) || '09876543210'.includes(c)); return c }
+  async function people(el) {
+    let L; try { L = await window.PQCloud.people.list() } catch (e) { el.innerHTML = '<p class="note">Can\'t load people. Publish the newest rules below, then try again.</p>'; return }
+    el.innerHTML = '<p>Someone forgot their username? It\'s listed here. Forgot their code? Tap New code and send them what it shows. They\'ll choose their own when they sign in, and their old code stops working on new devices.</p><div class="fgl">' + L.map((p, i) => `<div class="fgc"><small>${esc(p.crew)}</small><b>${esc(p.who || p.name)}</b><p>Username: ${esc(p.name)}</p><div class="fgx"><small data-out="${i}"></small><button type="button" class="fgbt" data-nc="${i}">New code</button></div></div>`).join('') + '</div>';
+    el.querySelectorAll('[data-nc]').forEach(b => b.onclick = async () => {
+      if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again for a new code'; return }
+      b.disabled = true; const p = L[+b.dataset.nc], out = el.querySelector(`[data-out="${b.dataset.nc}"]`), code = freshCode();
+      try { await window.PQCloud.people.reset(p.id, code); out.innerHTML = `New code for ${esc(p.name)}: <b style="font-size:20px">${code}</b>`; b.remove() } catch (e) { b.disabled = false; toast("Couldn't change it. Try again.") }
+    });
+  }
   let filt = 'all';
   const AREA = { street: 'Streets', crew: 'Streets', drug: 'Drugs', drugq: 'Drugs', rapid: 'Drugs', rx: 'Drugs', formulary: 'Drugs', rhythm: 'Rhythms', call: 'Calls', dest: 'Destinations', chart: 'Destinations', order: 'Page and order games', page: 'Page and order games', blank: 'Page and order games', site: 'Site' };
   const area = f => AREA[f.kind] || 'Protocols';
@@ -243,6 +279,10 @@ service cloud.firestore {
       if (!el.isConnected) return;
       const no = e && e.code === 'permission-denied';
       if (!full) { el.innerHTML = ''; return }
+      if (no && window.PQCloud.byDoor) {
+        el.innerHTML = '<p>The inbox and people list only open with the owner\'s email or Google sign-in. A username and 6-digit code can\'t open them, on purpose.</p><div class="fgh"><button type="button" class="fgbt" data-old>I\'m the owner</button></div>';
+        el.querySelector('[data-old]').onclick = () => window.PQLock.oldWay(); return;
+      }
       el.innerHTML = no ? `<p>The inbox isn't open to this account. If you own the site, turn it on once:</p><ol><li>Open your Firebase project, then Firestore Database, then Rules.</li><li>Copy what's there into a note as a backup. Then select all of it and paste this over the top.</li><li>Tap Publish, then come back here and tap Check again.</li></ol><textarea class="fgcode" rows="12" readonly aria-label="Rules to paste">${esc(rules(a.uid()))}</textarea><div class="fgh"><button type="button" class="fgbt y" data-cp>Copy rules</button><button type="button" class="fgbt" data-re>Check again</button></div>` : `<p class="note">Can't load tickets right now.</p><div class="fgh"><button type="button" class="fgbt" data-re>Try again</button></div>`;
       const c = el.querySelector('[data-cp]'); if (c) c.onclick = () => copy(rules(a.uid()), el);
       el.querySelector('[data-re]').onclick = () => { sync(); inbox(el, full) }; return;
@@ -255,8 +295,10 @@ service cloud.firestore {
       el.innerHTML = `<div class="chipsrow">${['all', ...areas].map(x => `<button type="button" class="fchip" data-ar="${esc(x)}" aria-pressed="${filt === x}">${x === 'all' ? 'All' : esc(x)} (${x === 'all' ? T.length : T.filter(f => area(f) === x).length})</button>`).join('')}</div>
         <div class="fgh"><button type="button" class="fgbt y" data-cp ${L.length ? '' : 'disabled'}>Copy ${L.length} for Claude</button><button type="button" class="fgbt" data-re>Refresh</button></div>
         <div class="fgl">${L.map((f, i) => card(f, `<button type="button" class="fgbt" data-dn="${i}">Done</button>`, esc([f.name, f.crew, new Date(f.at).toLocaleDateString()].filter(Boolean).join(' · ')))).join('') || '<p class="note">No open tickets.</p>'}</div>
-        <details style="margin-top:26px"><summary style="cursor:pointer;min-height:44px;font-weight:700">Firebase security rules</summary><p>These are the site's complete rules with your account as the owner. In Firebase, open Firestore, then Rules. Copy what's there into a note as a backup, then select all of it, paste this over the top and tap Publish.</p><textarea class="fgcode" rows="12" readonly aria-label="Complete Firebase rules">${esc(rules(a.uid()))}</textarea><div class="fgh"><button type="button" class="fgbt y" data-rl>Copy rules</button></div></details>`;
-      el.querySelector('[data-rl]').onclick = () => copy(rules(a.uid()), el.querySelector('details'));
+        <details data-people style="margin-top:26px"><summary style="cursor:pointer;min-height:44px;font-weight:700">People and forgotten codes</summary><div class="fgpp"><p class="note">Loading…</p></div></details>
+        <details data-rules style="margin-top:26px"><summary style="cursor:pointer;min-height:44px;font-weight:700">Firebase security rules</summary><p>These are the site's complete rules with your account as the owner. In Firebase, open Firestore, then Rules. Copy what's there into a note as a backup, then select all of it, paste this over the top and tap Publish.</p><textarea class="fgcode" rows="12" readonly aria-label="Complete Firebase rules">${esc(rules(a.uid()))}</textarea><div class="fgh"><button type="button" class="fgbt y" data-rl>Copy rules</button></div></details>`;
+      el.querySelector('[data-rl]').onclick = () => copy(rules(a.uid()), el.querySelector('[data-rules]'));
+      el.querySelector('[data-people]').ontoggle = e => { if (e.target.open) people(e.target.querySelector('.fgpp')) };
       el.querySelectorAll('[data-ar]').forEach(b => b.onclick = () => { filt = b.dataset.ar; draw() });
       el.querySelector('[data-re]').onclick = () => inbox(el, true);
       el.querySelector('[data-cp]').onclick = () => copy('Protocol Quest tickets\n\n' + L.map(f => line(f) + '\n  From: ' + f.name).join('\n\n'), el);

@@ -5,7 +5,7 @@
    Streets, page games) keeps working offline exactly as before. */
 import { initializeApp, getApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { getAuth, initializeAuth, browserLocalPersistence, indexedDBLocalPersistence, browserPopupRedirectResolver, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
-  updateProfile, sendPasswordResetEmail, deleteUser, sendEmailVerification, signOut, GoogleAuthProvider, signInWithPopup }
+  updateProfile, sendPasswordResetEmail, deleteUser, signOut, GoogleAuthProvider, signInWithPopup }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, query, where, orderBy, limit, getDocs }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
@@ -48,7 +48,109 @@ const UID = () => mainUid || (user && user.uid);   // the account's real id, als
    proper sign-in deletes the old claim so the old way in stops working. Never bring codeLogin back. */
 const CODE_DOMAIN = '@pq-codes.example.com';
 const viaCode = u => !!(u && u.email && u.email.endsWith(CODE_DOMAIN));
-async function mainOf(u, d) { if (!viaCode(u)) return u.uid; const s = await getDoc(doc(d, 'claims', u.uid)); return s.exists() ? s.data().main : null }
+async function mainOf(u, d) {
+  if (viaDoor(u)) { const s = await getDoc(doc(d, 'claims', u.uid)); return !s.exists() ? u.uid : s.data().main === 'closed' ? null : s.data().main }
+  if (!viaCode(u)) return u.uid; const s = await getDoc(doc(d, 'claims', u.uid)); return s.exists() ? s.data().main : null }
+/* ---------- agency + username + 6-digit code, no email ----------
+   Firebase needs an email and a password for every sign-in, so each username gets a made-up address (the "door")
+   and the code is its password. Nothing is ever mailed to it.
+   - usernames/{AGENCY_name} = {uid, agency, name, v, door}. v is which door is open now, door is its Firebase id.
+   - The progress never moves: claims/{door} = {main} says whose progress a door opens. A brand new account has no
+     claim, its first door IS the account.
+   - A new code always means a new door (v + 1). The old door's claim becomes main:'closed', so the old code stops
+     working on every device.
+   - The owner's powers (inbox, new codes for people) are tied to the owner's email or Google sign-in, never to a
+     door, so guessing the owner's 6 digits doesn't open them. Keep it that way. */
+const DOOR_DOMAIN = '@pq-users.example.com';
+const viaDoor = u => !!(u && u.email && u.email.endsWith(DOOR_DOMAIN));
+const doorMail = (agency, name, v) => (agency.toLowerCase() + '-' + v + '-' + name.replace(/\./g, '-d').replace(/_/g, '-u') + DOOR_DOMAIN);
+const doorPass = code => 'pq-' + code;
+const oops = code => { const x = new Error(code); x.code = code; return x };
+const newSlot = () => 'pq-' + Math.random().toString(36).slice(2, 10);
+const nameId = (agency, name) => agency + '_' + name;
+const anonDb = () => getFirestore(appFor('pq-anon'));   // never signed in: works only once the no-email rules are published
+/* make the next free door for a username, in its own app slot */
+async function openDoor(agency, name, from, code) {
+  const slot = newSlot(), a = authFor(appFor(slot));
+  for (let v = from; v < from + 8; v++) {
+    try { const c = await createUserWithEmailAndPassword(a, doorMail(agency, name, v), doorPass(code)); return { slot, auth: a, user: c.user, v } }
+    catch (e) { if (e.code !== 'auth/email-already-in-use') throw e }
+  }
+  throw oops('pq/taken');
+}
+/* give a username a new code. who = the session doing it: this person, or the owner */
+async function replaceDoor(id, n, code, temp, beforeClose) {
+  const d = await openDoor(n.agency, n.name, (n.v || 0) + 1, code);
+  try {
+    await setDoc(doc(db, 'usernames', id), { v: d.v, door: d.user.uid }, { merge: true });
+    await setDoc(doc(getFirestore(appFor(d.slot)), 'claims', d.user.uid), Object.assign({ main: n.uid, u: id }, temp ? { temp: true } : {}));
+  } catch (e) { await deleteUser(d.user).catch(() => {}); throw e }
+  if (beforeClose) await beforeClose();
+  if (n.door) await setDoc(doc(db, 'claims', n.door), { main: 'closed', u: id });
+  return d;
+}
+async function setCode(code, rec) {
+  const me = ACC && ACC.find(UID()); if (!me || !me.user) throw oops('pq/noname');
+  const id = nameId(ACC.agency(UID()), me.user), s = await getDoc(doc(db, 'usernames', id));
+  if (!s.exists() || s.data().uid !== UID()) throw oops('pq/noname');
+  const d = await replaceDoor(id, s.data(), code, false, () => rec && setDoc(doc(db, 'users', UID()), { pin: rec }, { merge: true }));
+  if (!viaDoor(user)) { await signOut(d.auth).catch(() => {}); return }
+  app = appFor(d.slot); auth = d.auth; db = getFirestore(app); user = d.user;   // this device was using the door that just closed
+  ACC.upsert({ uid: UID(), app: d.slot });
+}
+/* sign in on any device with agency, username and code. rec = the code's hash, for unlocking here later */
+async function codeLogin(v, rec) {
+  const slot = newSlot(), ap = appFor(slot), a2 = authFor(ap), id = nameId(v.agency, v.user);
+  let n; try { n = await getDoc(doc(anonDb(), 'usernames', id)) } catch (e) { throw e.code === 'permission-denied' ? oops('pq/nodoor') : e }
+  if (!n.exists()) throw oops('pq/nomatch');
+  n = n.data(); if (!n.v) throw oops('pq/nodoor');
+  let u; try { u = (await signInWithEmailAndPassword(a2, doorMail(v.agency, v.user, n.v), doorPass(v.code))).user }
+  catch (e) { throw /invalid|wrong|not-found/.test(e.code || '') ? oops('pq/nomatch') : e }
+  let main = u.uid, temp = false;
+  if (n.uid !== u.uid) {
+    const ref = doc(getFirestore(ap), 'claims', u.uid); let s = await getDoc(ref);
+    if (!s.exists()) { await setDoc(ref, { main: n.uid, u: id }); s = await getDoc(ref) }   // finish a code change that was cut off halfway
+    main = s.data().main; temp = !!s.data().temp;
+    if (main !== n.uid) { await signOut(a2).catch(() => {}); throw oops('pq/nomatch') }
+  }
+  settle(main, slot, Object.assign({ agency: v.agency, user: v.user, rem: v.rem, keep: temp ? 0 : v.keep }, rec), temp ? 'forgot' : 'code');
+}
+async function nameFree(agency, name) {
+  let s; try { s = await getDoc(doc(anonDb(), 'usernames', nameId(agency, name))) } catch (e) { throw e.code === 'permission-denied' ? oops('pq/notyet') : e }
+  if (s.exists()) throw oops('pq/taken');
+}
+async function signUp(v, code, rec) {
+  await nameFree(v.agency, v.user);
+  const d = await openDoor(v.agency, v.user, 1, code);
+  try { await setDoc(doc(getFirestore(appFor(d.slot)), 'usernames', nameId(v.agency, v.user)), { uid: d.user.uid, agency: v.agency, name: v.user, v: d.v, door: d.user.uid }) }
+  catch (e) { await deleteUser(d.user).catch(() => {}); throw e.code === 'permission-denied' ? oops('pq/taken') : e }
+  await updateProfile(d.user, { displayName: v.name }).catch(() => {});
+  settle(d.user.uid, d.slot, Object.assign({ agency: v.agency, user: v.user, name: v.name, rem: 1 }, rec), 'up', v);
+}
+/* put a person who just proved who they are in charge of this device, then reload into their progress */
+function settle(uid, slot, info, how, v) {
+  try { rawSet.call(ls, 'pq.agency', info.agency) } catch (e) {}
+  if (ACC) {
+    if (ACC.active() && ACC.active() !== uid) { ACC.stashActive(); ACC.restore(uid) }
+    ACC.upsert(Object.assign({ uid, app: slot, relink: 0, upgrade: 0, needpw: 0, bad: 0, until: 0 }, info));
+    ACC.setActive(uid);
+  }
+  if (v) rawSet.call(ls, 'pq.profile', JSON.stringify(Object.assign(profile(), { name: v.name }, v.station ? { station: v.station } : {}, v.shift ? { shift: v.shift } : {})));
+  try { sessionStorage.setItem('pq.fresh', how) } catch (e) {}
+  location.reload();
+}
+/* owner only (the rules enforce it): everyone's username, and a one-time code for someone who forgot theirs */
+const people = {
+  list: async () => {
+    const [n, b] = await Promise.all([getDocs(collection(db, 'usernames')), getDocs(collection(db, 'board'))]), who = {};
+    b.docs.forEach(d => { who[d.id] = d.data() });
+    return n.docs.map(d => Object.assign({ id: d.id, who: (who[d.data().uid] || {}).name || '', crew: (who[d.data().uid] || {}).crew || '' }, d.data())).sort((x, y) => x.name < y.name ? -1 : 1);
+  },
+  reset: async (id, code) => {
+    const s = await getDoc(doc(db, 'usernames', id)), d = await replaceDoor(id, s.data(), code, true);
+    await signOut(d.auth).catch(() => {});
+  }
+};
 const emit = () => listeners.forEach(f => { try { f() } catch (e) {} });
 
 /* notice every progress write made by any page */
@@ -107,7 +209,7 @@ async function pushBoard() {
 let fresh = null;   // 'in' | 'up' | 'forgot' when the person just signed in on the code screen
 try { fresh = sessionStorage.getItem('pq.fresh'); sessionStorage.removeItem('pq.fresh') } catch (e) {}
 async function onSignedIn(au) {
-  const u = { uid: UID(), displayName: au.displayName, email: viaCode(au) ? '' : au.email };
+  const u = { uid: UID(), displayName: au.displayName, email: viaCode(au) || viaDoor(au) ? '' : au.email };
   if (ACC) ACC.upsert(Object.assign({ uid: u.uid, relink: 0, upgrade: viaCode(au) ? 1 : 0 }, u.email ? { email: u.email } : {}));
   const m = getMeta();
   if (m.uid && m.uid !== u.uid) { clearLocal(); m.t = 0 }   // safety: never mix two people's progress
@@ -155,12 +257,16 @@ async function claimName(name) {
 }
 /* what the sign-in screen needs to know about this account's username. can = Firestore is ready to save one */
 async function namesFor(au, r) {
-  if (r.username) return { name: r.username, can: true };
+  const mine = ACC && ACC.find(UID()) || {};
+  if (!r.username && viaDoor(au) && mine.user) { await setDoc(doc(db, 'users', UID()), Object.assign({ username: mine.user }, mine.h ? { pin: { h: mine.h, salt: mine.salt, c6: 1, t: mine.pt || Date.now() } } : {}), { merge: true }).catch(() => {}); return { name: mine.user, can: true, door: true } }
+  if (r.username) {
+    let door;   // true: agency, username and code work anywhere. false: ready to turn on. undefined: can't tell or not possible yet
+    try { const s = await getDoc(doc(anonDb(), 'usernames', nameId(ACC ? ACC.agency(UID()) : 'CFD54', r.username))); if (s.exists() && s.data().uid === UID()) door = !!s.data().v } catch (e) {}
+    return { name: r.username, can: true, door };
+  }
   if (viaCode(au)) return { can: false };
-  let want = ''; try { want = sessionStorage.getItem('pq.want') || '' } catch (e) {}
   try {
-    if (want) { try { await claimName(want); try { sessionStorage.removeItem('pq.want') } catch (e) {} return { name: want, can: true } } catch (e) { if (e.code !== 'pq/taken') throw e } }
-    else await getDoc(doc(db, 'usernames', 'CFD54_' + UID()));
+    await getDoc(doc(db, 'usernames', 'CFD54_' + UID()));
     return { can: true };
   } catch (e) { return { can: false } }   // rules not published yet, or offline: ask another time
 }
@@ -173,7 +279,7 @@ function lockAuth(u, pin, names) {
 onAuthStateChanged(auth, async u => {
   const was = user;
   if (u) {
-    let main = null; try { main = await mainOf(u, db) } catch (e) { main = viaCode(u) ? (activeAcct && activeAcct.uid) : u.uid }
+    let main = null; try { main = await mainOf(u, db) } catch (e) { main = viaCode(u) || viaDoor(u) ? (activeAcct && activeAcct.uid) : u.uid }
     if (!main) { await signOut(auth).catch(() => {}); return }   // old code sign-in that has been closed: below, this device keeps its progress and asks for the password
     user = u; mainUid = main;
     if (ACC) { ACC.upsert({ uid: main, app: app.name }); if (!ACC.active()) ACC.setActive(main) }
@@ -191,20 +297,17 @@ onAuthStateChanged(auth, async u => {
   }
   emit();
 });
-/* sign in or create an account from the code screen, in a fresh app slot so other people on this
+/* the old way in, for accounts made with email or Google: only needed once, to move them over, and by the owner for the inbox.
+   Signs in from the code screen, in a fresh app slot so other people on this
    device stay signed in */
 async function login(kind, v, forgot) {
   let cred;
-  const slot = 'pq-' + Math.random().toString(36).slice(2, 10);
+  const slot = newSlot();
   const ap = appFor(slot), a2 = authFor(ap);
   if (kind === 'google') cred = await signInWithPopup(a2, new GoogleAuthProvider());
-  else if (kind === 'up') {
-    cred = await createUserWithEmailAndPassword(a2, v.email, v.pw);
-    await updateProfile(cred.user, { displayName: v.name });
-    try { await sendEmailVerification(cred.user) } catch (e) {}
-  } else cred = await signInWithEmailAndPassword(a2, v.email, v.pw);
+  else cred = await signInWithEmailAndPassword(a2, v.email, v.pw);
   const u = cred.user;
-  if (kind !== 'up') {   // right person, wrong agency code: say so instead of opening the wrong department
+  {   // right person, wrong agency code: say so instead of opening the wrong department
     let snap = null; try { snap = await getDoc(doc(getFirestore(ap), 'users', u.uid)) } catch (e) {}
     if (snap && snap.exists() && (snap.data().agency || 'CFD54') !== v.agency) { await signOut(a2).catch(() => {}); const x = new Error('agency'); x.code = 'pq/agency'; throw x }
   }
@@ -215,8 +318,7 @@ async function login(kind, v, forgot) {
     ACC.upsert(Object.assign({ uid: u.uid, app: slot, agency: v.agency, rem: v.rem, email: u.email || '', relink: 0, upgrade: 0, needpw: 0, bad: 0, until: 0 }, v.name || u.displayName ? { name: v.name || u.displayName } : {}));
     ACC.setActive(u.uid);
   }
-  if (kind === 'up' && v && v.name) rawSet.call(ls, 'pq.profile', JSON.stringify(Object.assign(profile(), { name: v.name }, v.station ? { station: v.station } : {}, v.shift ? { shift: v.shift } : {})));
-  try { sessionStorage.setItem('pq.fresh', forgot === 'relink' || forgot === 'fuser' ? forgot : forgot ? 'forgot' : kind) } catch (e) {}
+  try { sessionStorage.setItem('pq.fresh', forgot === 'relink' ? 'relink' : forgot ? 'forgot' : kind) } catch (e) {}
   location.reload();
 }
 
@@ -224,6 +326,9 @@ function setProfile(p) { const cur = profile(); rawSet.call(ls, 'pq.profile', JS
 
 const ERR = {
   'pq/agency': 'That account isn\'t with this agency. Check your agency code.',
+  'pq/nomatch': 'That username and code don\'t match.',
+  'pq/taken': 'That username is taken. Try another.',
+  'pq/notyet': 'New accounts can\'t be made right now. Try again later.',
   'auth/invalid-email': 'That email address doesn\'t look right.',
   'auth/invalid-credential': 'Wrong email or account password.',
   'auth/wrong-password': 'Wrong email or account password.',
@@ -273,11 +378,10 @@ function accountHTML() {
   const p = profile();
   const st = { synced: ['#3ddc84', 'Synced'], syncing: ['#ffd23f', 'Syncing…'], error: ['#ff5a6a', 'Saved on this device — will sync when back online'], local: ['#a6addb', 'Saved on this device'] }[status] || ['#a6addb', ''];
   return `<div class="pqa"><h3>${esc(p.name || user.displayName || 'Your account')}</h3>
-   <p><span class="dot" style="background:${st[0]}"></span>${st[1]} · ${ACC && (ACC.find(UID()) || {}).user ? esc(ACC.find(UID()).user) + ' · ' : ''}${viaCode(user) ? 'Signed in with your code' : esc(user.email || '')}</p>
+   <p><span class="dot" style="background:${st[0]}"></span>${st[1]} · ${ACC && (ACC.find(UID()) || {}).user ? esc(ACC.find(UID()).user) + ' · ' : ''}${viaCode(user) || viaDoor(user) ? 'Signed in with your code' : esc(user.email || '')}</p>
    <form class="f" data-pqa="prof"><input name="name" placeholder="Display name" maxlength="30" value="${esc(p.name || user.displayName || '')}"><div class="r" style="margin-top:0"><select name="station" style="flex:1">${['<option value="">Station…</option>', ...STATIONS.map(x => `<option value="${x}" ${p.station === x ? 'selected' : ''}>Station ${x}</option>`)].join('')}</select>
    <select name="shift" style="flex:1">${['<option value="">Shift…</option>', ...SHIFTS.map(x => `<option value="${x}" ${p.shift === x ? 'selected' : ''}>${x} shift</option>`)].join('')}</select></div>
    <div class="r"><button class="go">Save</button><button type="button" data-pqa-code>Change my 6-digit password</button></div></form>
-   ${viaCode(user) || user.emailVerified || (user.providerData || []).some(x => x.providerId === 'google.com') ? '<p>✓ Email verified</p>' : '<p>Your email isn\'t verified yet. Check your inbox for the link, so you can always reset your password.</p><div class="r"><button type="button" data-pqa-verify>Send the link again</button></div>'}
    ${note ? `<div class="${note.ok ? 'ok' : 'err'}">${esc(note.t)}</div>` : ''}
    <div class="r"><button type="button" data-pqa-lock>${window.PQLock && PQLock.kept() ? 'Stop keeping me signed in' : 'Lock or switch person'}</button><button type="button" data-pqa-out>Sign out of this device</button></div>
    <p>Signing out only removes your account from this device. Your progress stays saved in your account.</p>
@@ -317,7 +421,6 @@ document.addEventListener('click', async e => {
   const sg = t.closest('[data-pqa-sign]'); if (sg) { if (window.PQLock) window.PQLock.signIn(sg.dataset.pqaSign); return }
   if (t.closest('[data-pqa-lock]')) { if (window.PQLock) window.PQLock.lockNow(); return }
   const tb = t.closest('[data-pqa-tab]'); if (tb) { boardTab = tb.dataset.pqaTab; render(); return }
-  if (t.closest('[data-pqa-verify]')) { try { await sendEmailVerification(user); note = { ok: 1, t: 'Sent. Check your inbox (and spam).' } } catch (err) { note = { t: msg(err) } } render(); return }
   if (t.closest('[data-pqa-code]')) { if (window.PQLock) window.PQLock.changeCode(); return }
   if (t.closest('[data-pqa-out]')) { await push().catch(() => {}); try { sessionStorage.setItem('pq.signout', '1') } catch (e) {} await signOut(auth); return }   // onAuthStateChanged removes it from this device
 });
@@ -325,7 +428,8 @@ document.addEventListener('click', async e => {
 window.PQCloud = {
   mount(el) { addCss(); mounted = el; render() },
   displayName() { return nameOf(user) },
-  login, claimName,
+  login, claimName, setCode, codeLogin, signUp, nameFree, people,
+  get byDoor() { return viaDoor(user) },
   resetPassword: email => sendPasswordResetEmail(auth, email),
   signOut: () => { try { sessionStorage.setItem('pq.signout', '1') } catch (e) {} return signOut(auth) },
   savePin: pin => user ? setDoc(doc(db, 'users', UID()), { pin }, { merge: true }) : Promise.reject(new Error('signed out')),

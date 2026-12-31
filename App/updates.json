@@ -1,5 +1,15 @@
 [
   {
+    "n": 15,
+    "date": "2026-12-31",
+    "title": "Sign in without email",
+    "why": "Signing in now only takes your agency code, username and 6-digit code, on any device. Your progress stays the same.",
+    "items": [
+      "Open Protocol Quest once on a device you already use. After that, your username and code work everywhere.",
+      "Forgot your username or code? Ask the person who runs Protocol Quest for your department for a new one."
+    ]
+  },
+  {
     "n": 14,
     "date": "2026-12-30",
     "title": "Burleson streets on boxes 402 and 404",
