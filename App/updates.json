@@ -1,5 +1,17 @@
 [
   {
+    "n": 12,
+    "date": "2026-12-30",
+    "title": "Every street name checked",
+    "why": "Your saved scores stay the same. Scores on renamed streets move to the new name.",
+    "items": [
+      "All 28 boxes were checked against house addresses. Streets that change names, such as N and S at Main St, are now split in the right place.",
+      "In boxes 300 to 304, the west part of S Beverly St is now Bus Rte 1187, starting near S Oak St where the house addresses change.",
+      "Renamed: Duman St (206, 207), Lake View Ct W (405), and Catherine Ln and Clairemont Ln (404 to 406).",
+      "New in the red box: Brookbank Ct, Creekbend Ct and Keel Line Ct (304), La Sierra Ct (402), Junegrass Ln (308) and Bus Rte 1187 (301, 304)."
+    ]
+  },
+  {
     "n": 11,
     "date": "2026-12-30",
     "title": "Clearer questions and more complete protocols",
