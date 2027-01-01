@@ -256,6 +256,7 @@ select.sel{background:#0b0f26;border:1px solid var(--line);border-radius:12px;pa
 </div>
 
 <script src="../App/flag.js"></script>
+<script src="../App/ranks.js"></script>
 <script src="streets.js"></script>
 <script>
 {
@@ -287,7 +288,7 @@ function boxMastery(b){const L=boxStreets(b,'box');if(!L.length)return null;let 
 const mcol=m=>m==null?'#3a4280':m<.5?COL.r:m<.8?COL.y:COL.g;
 function levelInfo(xp){let lv=1,need=100,base=0;while(xp>=base+need){base+=need;lv++;need=100+(lv-1)*50}return{lv,cur:xp-base,need,title:RANKS[Math.min(RANKS.length-1,Math.floor((lv-1)/2))]}}
 /* ---- shared with Protocol Quest: XP, level, rank and day streak live in pq.state ---- */
-const PQK='pq.state',PQR=['Probie','EMT','EMT-B Pro','AEMT','Paramedic','Senior Medic','FTO','Lieutenant','Captain','Battalion Chief','Deputy Chief','Medical Director'];
+const PQK='pq.state';
 const lvXP=n=>50*n*(n+1),levelOf=xp=>{let n=0;while(xp>=lvXP(n+1))n++;return n+1};
 const dkey=off=>{const d=new Date();d.setDate(d.getDate()+off);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const pqBlank=()=>({v:1,recent:[],xp:0,streak:0,best:0,last:'',days:{},box:{},seen:{},badges:{},calls:{},stats:{ans:0,right:0,cards:0,rapidBest:0,comboBest:0},daily:'',updatedAt:0});
@@ -297,7 +298,7 @@ function pqAdd(n){n=Math.round(n);if(n<=0)return;const p=pqGet(),t=dkey(0);p.xp+
   const ks=Object.keys(p.days).sort();while(ks.length>400)delete p.days[ks.shift()];
   p.stats=p.stats||{};p.stats.streetXP=(p.stats.streetXP||0)+n;p.updatedAt=Date.now();try{localStorage.setItem(PQK,JSON.stringify(p))}catch(e){}}
 function pqInfo(){const p=pqGet(),lv=levelOf(p.xp),lo=lvXP(lv-1),hi=lvXP(lv);
-  return{xp:p.xp,lv,cur:p.xp-lo,need:hi-lo,title:PQR[Math.min(lv-1,PQR.length-1)],streak:(p.last===dkey(0)||p.last===dkey(-1))?p.streak:0}}
+  return{xp:p.xp,lv,cur:p.xp-lo,need:hi-lo,title:PQRank.name(lv),streak:(p.last===dkey(0)||p.last===dkey(-1))?p.streak:0}}
 function streak(){const set=new Set(S.days);let n=0,d=new Date();if(!set.has(today()))d.setDate(d.getDate()-1);
   for(;;){const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');if(set.has(k)){n++;d.setDate(d.getDate()-1)}else break}return n}
 const fmt=t=>{t=Math.max(0,t);const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(1)};
@@ -452,14 +453,15 @@ function weakPick(list,n,rand=Math.random){ // list of {b,s}; weighted toward we
   const w=list.map(x=>{const m=sm(x.b,x.s);return m==null?1.6:0.3+(1-m)*2.2});const out=[];const L=list.slice(),Wt=w.slice();
   while(out.length<n&&L.length){let t=Wt.reduce((a,v)=>a+v,0),r=rand()*t,i=0;for(;i<L.length;i++){r-=Wt[i];if(r<=0)break}i=Math.min(i,L.length-1);out.push(L[i]);L.splice(i,1);Wt.splice(i,1)}return out}
 const shuffle=(a,rand=Math.random)=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-function allInBox(){const L=[];ORDER.forEach(b=>boxStreets(b,'box').forEach(s=>L.push({b,s})));return L}
+function allStreets(scope){const L=[];ORDER.forEach(b=>boxStreets(b,scope).forEach(s=>L.push({b,s})));return L}
+const allInBox=()=>allStreets('box');
 function start(cfg){
   const R0={...cfg,scope:cfg.scope||'box',input:cfg.input||'type',paint:{},marks:[],i:0,score:0,max:0,pen:0,missed:[],xp:0};
   let qs=[];
   if(cfg.mode==='test'){qs=boxStreets(cfg.box,'box').filter(s=>s.mb&&s.mb.length).map(s=>({b:cfg.box,s}));
     qs.sort((a,c)=>(Math.round(a.s.mb[0][1]/60)-Math.round(c.s.mb[0][1]/60))||a.s.mb[0][0]-c.s.mb[0][0]);qs.forEach(q=>q.kind='type');}
   else if(cfg.mode==='name'||cfg.mode==='find'){const kind=cfg.mode==='find'?'tap':R0.input;
-    if(cfg.box==='all')qs=weakPick(allInBox().concat(R0.scope==='page'?[]:[]),15);
+    if(cfg.box==='all')qs=weakPick(allStreets(R0.scope),15);
     else{const L=boxStreets(cfg.box,R0.scope).map(s=>({b:cfg.box,s}));qs=weakPick(L,L.length)}
     if(cfg.box==='all')qs.sort((a,c)=>ORDER.indexOf(a.b)-ORDER.indexOf(c.b));
     qs.forEach(q=>q.kind=kind)}
@@ -475,7 +477,7 @@ function start(cfg){
 function tick(){cancelAnimationFrame(timerRAF);const f=()=>{if(!R||R.done)return;if(!R.fl)$('pTime').textContent=fmt((performance.now()-R.t0)/1000+R.pen);timerRAF=requestAnimationFrame(f)};f()}
 function setBox(b){layer=R.scope==='page'?'blank':'ref';if(cur!==b){cur=b;$('pBox').textContent=b;fitBox()}else draw()}
 function hud(){$('pScore').textContent=R.score;const left=R.qs.filter(q=>!q.res).length;$('pLeft').textContent=left;$('pBar').style.width=(100*(R.qs.length-left)/R.qs.length)+'%';
-  $('pSub').textContent=R.box&&R.box!=='all'?'Box '+R.box+(R.scope==='page'?' · whole page':' · red box'):'All boxes'}
+  $('pSub').textContent=R.box&&R.box!=='all'?'Box '+R.box+(R.scope==='page'?' · whole page':' · red box'):R.scope==='page'?'All boxes · whole page':'All boxes'}
 function next(){
   R.marks=[];let q;if(R.mode==='test'){if(R.q&&!R.q.res)q=R.q;else{const i0=R.q?R.qs.indexOf(R.q):-1;for(let k=1;k<=R.qs.length;k++){const c=R.qs[(i0+k)%R.qs.length];if(!c.res){q=c;break}}}}else q=R.qs[R.i];
   if(!q){return finish()}

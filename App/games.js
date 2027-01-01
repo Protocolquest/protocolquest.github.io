@@ -155,7 +155,7 @@ function rhythmQs(kind,diff,n=10){
     const conf=(CONF[r.id]||[]).map(id=>ALL[id]).filter(Boolean);const extra=shuffle((kind==='12'?T12:R).filter(x=>x.id!==r.id&&!conf.includes(x)));
     const opts=shuffle([r,...conf.slice(0,3),...extra].slice(0,4));
     const sp=r.s();
-    qs.push({q:kind==='12'?'Interpret this 12-lead.':'Interpret this rhythm (lead II, 6-second strip).',html:kind==='12'?X.twelve(sp):X.strip(sp),o:opts.map(x=>x.n),c:[opts.indexOf(r)],x:r.why+' CFD: '+r.cfd,src:'ecg',color:'var(--card)'});}
+    qs.push({q:kind==='12'?'Interpret this 12-lead.':'Interpret this rhythm (lead II, 6-second strip).',html:kind==='12'?X.twelve(sp):X.strip(sp),o:opts.map(x=>x.n),c:[opts.indexOf(r)],x:r.why+(/p\. ?\d/.test(r.cfd)?' CFD: '+r.cfd:/\w/.test(r.cfd)?' General EMS practice, not CFD: '+r.cfd:''),src:'ecg',color:'var(--card)'});}
   return qs;
 }
 
@@ -457,7 +457,9 @@ function startOrder(hard,only,list){
     const p=only||pick(pool);const b=only?order[G.round%order.length]:pick(usable(p));
     let steps=strip(b.steps).slice(0,16);
     let extra=null;
-    if(hard){const others=PQ.PROTOS().filter(x=>x.flow&&x!==p).flatMap(x=>x.flow.flatMap(f=>f.steps)).filter(x=>!/^transport$/i.test(x.t)&&!steps.some(s=>s.t===x.t)&&x.lvl!=='D'&&!/monitor|IV\/IO|oxygen|12-lead|glucose/i.test(x.t));extra=pick(others)}
+    if(hard){const others=PQ.PROTOS().filter(x=>x.flow&&x!==p).flatMap(x=>x.flow.flatMap(f=>f.steps)).filter(x=>!/^transport$/i.test(x.t)&&!steps.some(s=>s.t===x.t)&&x.lvl!=='D'&&!/monitor|IV\/IO|oxygen|12-lead|glucose/i.test(x.t));/* leave out steps that could belong here: nothing that shares most of its words with a step anywhere in this protocol */
+      const wd=t=>new Set(t.toLowerCase().match(/[a-z]{4,}/g)||[]),own=p.flow.flatMap(f=>f.steps.map(s=>wd(s.t)));
+      const safe=others.filter(x=>{const a=[...wd(x.t)];return a.length&&!own.some(o=>a.filter(y=>o.has(y)).length>=a.length/2)});extra=pick(safe.length?safe:others)}
     const items=steps.map((s,i)=>({...s,k:i}));if(extra)items.push({...extra,k:-1});
     G.cur={p,b,steps,items:shuffle(items),placed:[],checked:false};draw();
   }

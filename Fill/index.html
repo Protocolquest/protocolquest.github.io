@@ -87,13 +87,13 @@ function pqAdd(n){n=Math.round(n);if(n<=0)return;let p;try{p=JSON.parse(localSto
 function menu(){G=null;$('foot').hidden=true;
  $('app').innerHTML=`<button class="back" id="bk">← Back to Protocol Quest</button><h1>Fill in the page</h1><div class="sub">Real pages from your protocol book with the testable parts blanked. Tap a blank, pick its answer, check the page. Numbered steps and chart cells must be in their exact spot; bulleted lists can go in any order inside their own section.</div>
  <div class="tabs">${CATS.map(([c,n])=>`<button class="tab ${c===cat?'on':''}" data-cat="${c}">${n} · ${Object.values(P).filter(v=>v.cat===c).length}</button>`).join('')}</div>
- <input class="srch" id="srch" placeholder="Search pages" autocomplete="off" value="${esc(q)}">
+ <input class="srch" id="srch" placeholder="Search all pages" autocomplete="off" value="${esc(q)}">
  <div class="grid" id="grid"></div>`;
  $('bk').onclick=()=>{location.href='../index.html'+(BACK||'#home')};
  const sr=$('srch');sr.oninput=()=>{q=sr.value;grid()};grid()}
 /* only the list is redrawn while typing, so the search box keeps its spaces and the keyboard stays up */
 function grid(){const w=q.toLowerCase().split(/\s+/).filter(Boolean);
- const list=Object.entries(P).filter(([k,v])=>v.cat===cat&&w.every(x=>v.title.toLowerCase().includes(x))).sort((a,b)=>a[1].page-b[1].page);
+ const list=Object.entries(P).filter(([k,v])=>(w.length?w.every(x=>(v.title+' '+v.sub).toLowerCase().includes(x)):v.cat===cat)).sort((a,b)=>a[1].page-b[1].page);
  $('grid').innerHTML=`${list.map(([k,v])=>`<button class="pc" data-p="${k}"><span class="th" style="background-image:url(../Pages/${v.img})"></span><span class="tx"><b>${esc(v.title)}</b><small>${esc(v.sub)}</small><small>${v.b.length} blanks${best[k]!=null?` · <span class="best">best ${best[k]}%</span>`:''}</small></span></button>`).join('')||'<p class="sub">No pages match.</p>'}`}
 let fromList=false;   // opened from the list, so Back goes to the list
 function open(k){const v=P[k];

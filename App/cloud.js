@@ -177,7 +177,6 @@ function reloadOnce() {
   location.reload();
 }
 
-const PQ_RANKS = ['Probie','EMT','EMT-B Pro','AEMT','Paramedic','Senior Medic','FTO','Lieutenant','Captain','Battalion Chief','Deputy Chief','Medical Director'];
 const levelOf = xp => { let n = 0; while (xp >= 50 * (n + 1) * (n + 2)) n++; return n + 1 };
 const dayStr = off => { const d = new Date(); d.setDate(d.getDate() + off); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') };
 function profile() { try { return JSON.parse(rawGet('pq.profile') || '{}') } catch (e) { return {} } }
@@ -203,9 +202,16 @@ const union = (a, b, id = JSON.stringify) => { const m = new Map(); for (const x
 function mergeState(a, b) {
   a = JSON.parse(JSON.stringify(a)); b = JSON.parse(JSON.stringify(b));
   const va = a.av || {}, vb = b.av || {};   // a card whose answer changed: progress on the old answer never comes back
-  for (const id of new Set([...Object.keys(va), ...Object.keys(vb)])) { const lo = (va[id] || 1) < (vb[id] || 1) ? a : (vb[id] || 1) < (va[id] || 1) ? b : null; if (lo) for (const k of ['box', 'learn', 'hist']) if (lo[k]) delete lo[k][id] }
+  for (const id of new Set([...Object.keys(va), ...Object.keys(vb)])) { const lo = (va[id] || 1) < (vb[id] || 1) ? a : (vb[id] || 1) < (va[id] || 1) ? b : null; if (lo) for (const k of ['box', 'learn', 'lock', 'hist', 'srs']) if (lo[k]) delete lo[k][id] }
   const o = best(a, b); o.streak = (a.last || '') === (b.last || '') ? Math.max(a.streak || 0, b.streak || 0) : ((a.last || '') > (b.last || '') ? a : b).streak || 0;
+  // review dates: for each card the latest review wins, so a card reviewed on one device isn't due again on the other
+  if (a.srs && b.srs) { o.srs = Object.assign({}, b.srs, a.srs); for (const id in b.srs) { const x = a.srs[id], y = b.srs[id]; if (x && ((y[3] || 0) > (x[3] || 0) || ((y[3] || 0) === (x[3] || 0) && y[0] < x[0]))) o.srs[id] = y } }
+  for (const id in o.lock || {}) if (((o.learn || {})[id] || 0) >= 3) delete o.lock[id];
+  if (a.srsOpt) o.srsOpt = a.srsOpt;
   if (a.recent) o.recent = a.recent; if (a.learnOpt) o.learnOpt = a.learnOpt;
+  // study plan: a restarted plan replaces the old one. Same plan: every finished page counts, and the day that's furthest along stays
+  const p = a.plan, q = b.plan;
+  if (p && q) o.plan = (p.t || 0) !== (q.t || 0) ? ((p.t || 0) > (q.t || 0) ? p : q) : Object.assign({}, p, { done: best(p.done, q.done), dr: best(p.dr, q.dr), any: best(p.any, q.any), n: Math.max(p.n || 0, q.n || 0), xd: best(p.xd, q.xd), day: (q.n || 0) > (p.n || 0) ? q.day : p.day });
   return o;
 }
 function mergeStreets(a, b) {
@@ -428,6 +434,7 @@ const css = `
 .pqa .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}
 .pqb{margin-top:12px;display:grid;gap:6px}
 .pqb .row{display:grid;grid-template-columns:2.2em 1fr auto;gap:10px;align-items:center;background:var(--bg2,#141a3e);border-radius:12px;padding:9px 12px;font-weight:800}
+.pqb .nm{display:flex;align-items:center;gap:10px}
 .pqb .row.me{outline:2px solid #ffd23f}
 .pqb .row small{display:block;color:var(--mute,#a6addb);font-weight:700;font-size:12.5px}
 .pqb .rk{color:#ffd23f;font-weight:900;text-align:center}
@@ -467,7 +474,7 @@ async function loadBoard() {
         : query(collection(db, 'board'), where('crewKey', '>=', 's' + pr.station + '-'), where('crewKey', '<=', 's' + pr.station + '-~'), limit(200)))).docs;
     } else rows = (await getDocs(query(collection(db, 'board'), orderBy('xp', 'desc'), limit(50)))).docs;
     const list = rows.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => b.xp - a.xp);
-    el.innerHTML = list.length ? list.map((r, i) => `<div class="row ${r.id === UID() ? 'me' : ''}"><span class="rk">${i + 1}</span><span>${esc(r.name)}<small>${esc(PQ_RANKS[Math.min(r.level - 1, PQ_RANKS.length - 1)])} · Lv ${r.level}${boardTab === 'all' && r.crew ? ' · ' + esc(r.crew) : ''}</small></span><span>${(r.xp || 0).toLocaleString()} XP<small>🔥 ${r.streak || 0}</small></span></div>`).join('') : '<p>No one here yet.</p>';
+    el.innerHTML = list.length ? list.map((r, i) => `<div class="row ${r.id === UID() ? 'me' : ''}"><span class="rk">${i + 1}</span><span class="nm">${PQRank.badge(r.level, 38)}<span>${esc(r.name)}<small>${esc(PQRank.name(r.level))} · Lv ${r.level}${boardTab === 'all' && r.crew ? ' · ' + esc(r.crew) : ''}</small></span></span><span>${(r.xp || 0).toLocaleString()} XP<small>🔥 ${r.streak || 0}</small></span></div>`).join('') : '<p>No one here yet.</p>';
   } catch (e) { el.innerHTML = '<p>Can\'t load the leaderboard right now.</p>' }
 }
 let mounted = null;

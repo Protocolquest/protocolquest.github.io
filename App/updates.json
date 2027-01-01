@@ -1,5 +1,21 @@
 [
   {
+    "n": 20,
+    "date": "2027-01-01",
+    "title": "Smarter flashcards, a study plan and new ranks",
+    "why": "Your XP, streaks, scores and mastered cards stay the same.",
+    "items": [
+      "Flashcards now work like Anki. Grade each card Again, Hard, Good or Easy, and it comes back right before you'd forget it. Everything due today is under Reviews on the Protocols page.",
+      "Learn has clearer steps: new, still learning, almost done, lock it in, mastered. Lock it in means getting it right once more on another day.",
+      "Make a study plan: a few pages, a couple of drugs and a short quiz each day. Pick pages a day or a test date, and study every day or around your shifts.",
+      "30 new ranks with badges, from Ride-Along to EMS God. Your XP and level are the same, but your rank may sound lower, because the ladder now goes much higher. Open Profile and tap All ranks to see them.",
+      "Rapid Fire asks about real ages, 1 month to 13 years, with the weight from page 196. No doses changed.",
+      "Calls mix the order of the answers each time you play.",
+      "Fill in the page search looks through every category. On phones the heatmap days are bigger and scroll sideways.",
+      "Streets: All boxes with Whole page now asks every street on the page, not just the ones in the red box."
+    ]
+  },
+  {
     "n": 19,
     "date": "2026-12-31",
     "title": "53 new calls and better questions",

@@ -12,8 +12,8 @@
 const CACHE = 'pq-offline-1';
 const FB = 'https://www.gstatic.com/firebasejs/13.5.1/';
 const CORE = ['index.html', 'App/lock.js', 'App/flag.js', 'App/games.js', 'App/updates.js', 'App/offline.js', 'App/cloud.js', 'App/icon.png',
-  'App/protocols.json', 'App/pharm.json', 'App/scenarios.json', 'App/rx.json', 'App/dest.json', 'App/pagegames.json', 'App/updates.json',
-  'Fill/index.html', 'Streets/index.html', 'Streets/crew.html', 'Streets/streets.js'];
+  'App/protocols.json', 'App/pharm.json', 'App/scenarios.json', 'App/rx.json', 'App/dest.json', 'App/pagegames.json', 'App/updates.json', 'App/srs.js',
+  'Fill/index.html', 'Streets/index.html', 'Streets/crew.html', 'Streets/streets.js', 'App/plan.js', 'App/ranks.js'];
 const LIBS = ['firebase-app.js', 'firebase-auth.js', 'firebase-firestore.js'].map(f => FB + f);
 const WAIT = 4000, STAMP = 'offline-saved-on';
 const home = new URL('./', self.location).href;
