@@ -1,5 +1,15 @@
 [
   {
+    "n": 21,
+    "date": "2027-01-01",
+    "title": "Easier to read street names",
+    "why": "Your street scores carry over.",
+    "items": [
+      "About 50 street names on 20 map boxes were covered by another name or cut off at the edge. Each one now shows in full, on its own street.",
+      "Two Burleson street names fixed: Rock Ridge Dr (402) and Castle Hill Dr (404)."
+    ]
+  },
+  {
     "n": 20,
     "date": "2027-01-01",
     "title": "Smarter flashcards, a study plan and new ranks",
