@@ -1,5 +1,18 @@
 [
   {
+    "n": 18,
+    "date": "2026-12-31",
+    "title": "Street names matched to the city mapbook",
+    "why": "Your saved scores stay the same. Scores on renamed streets move to the new name.",
+    "items": [
+      "Street names were checked against house addresses, the city's printed mapbook and Google Maps.",
+      "Renamed: Mesquite Ave (200, 201, 400 to 402), Kevin Ct (203) and Cottonwood Dr (303, 304, 307).",
+      "Rocky Creek Rd now starts at McDonald Dr on 306 and 307.",
+      "McCart Ave now counts as in the box on 307. Hardin Ct (307), Giles Ct (401) and Bass Dr (406) no longer do.",
+      "On 400, Rachel St is now marked on the short street itself, not across the houses below it."
+    ]
+  },
+  {
     "n": 17,
     "date": "2026-12-31",
     "title": "Fixes across the app",
