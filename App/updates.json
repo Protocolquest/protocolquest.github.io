@@ -1,5 +1,18 @@
 [
   {
+    "n": 16,
+    "date": "2026-12-31",
+    "title": "Works without signal",
+    "why": "Open the app once with signal, and cards, games and calls keep working without it.",
+    "items": [
+      "Book pages and maps are saved as you see them. To save them all, open Profile and tap Save every page and map. It's about 50 MB, so use Wi-Fi.",
+      "On iPhone and iPad, add Protocol Quest to your Home Screen. Safari can clear saved copies after 7 days without a visit.",
+      "Your progress syncs when signal comes back. A yellow note shows when you're looking at a saved copy.",
+      "Using two devices no longer loses progress. If both have new answers, you keep the best of each.",
+      "Signing in on a new device, the leaderboard and Crew Battle still need signal."
+    ]
+  },
+  {
     "n": 15,
     "date": "2026-12-31",
     "title": "Sign in without email",

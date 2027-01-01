@@ -7,7 +7,7 @@ import { initializeApp, getApp } from "https://www.gstatic.com/firebasejs/13.5.1
 import { getAuth, initializeAuth, browserLocalPersistence, indexedDBLocalPersistence, browserPopupRedirectResolver, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   updateProfile, sendPasswordResetEmail, deleteUser, signOut, GoogleAuthProvider, signInWithPopup }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, query, where, orderBy, limit, getDocs }
+import { getFirestore, runTransaction, doc, getDoc, setDoc, deleteDoc, collection, query, where, orderBy, limit, getDocs }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -159,9 +159,11 @@ Storage.prototype.setItem = function (k, v) {
   if (this === ls && !applying && KEYS.includes(k)) { const m = getMeta(); m.t = Date.now(); putMeta(m); schedule() }
 };
 function schedule(ms = 2500) { if (!user) return; pending = true; clearTimeout(timer); timer = setTimeout(push, ms) }
+addEventListener('online', () => { if (user && (status === 'error' || dirty(getMeta()))) push() });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && pending) push() });
 
 function snapshotLocal() { const d = {}; KEYS.forEach(k => { const v = rawGet(k); if (v != null) d[k] = v }); return d }
+const differs = d => KEYS.some(k => (rawGet(k) ?? null) !== (d[k] ?? null));   // key by key: Firestore returns them in another order
 function hasLocal() { return KEYS.some(k => k !== 'pq.age' && k !== 'pq.mute' && rawGet(k) != null) }
 function clearLocal() { applying = true; KEYS.forEach(k => { try { rawRemove.call(ls, k) } catch (e) {} }); applying = false }
 function applyRemote(data) {
@@ -170,7 +172,8 @@ function applyRemote(data) {
   applying = false;
 }
 function reloadOnce() {
-  try { if (sessionStorage.getItem('pq.cloud.reload')) return; sessionStorage.setItem('pq.cloud.reload', '1') } catch (e) {}
+  // the open page still holds the old progress and would save it over the new, so reload. Never twice within 10 seconds.
+  try { if (Date.now() - (+sessionStorage.getItem('pq.cloud.reload') || 0) < 10000) return; sessionStorage.setItem('pq.cloud.reload', String(Date.now())) } catch (e) {}
   location.reload();
 }
 
@@ -182,21 +185,77 @@ function profile() { try { return JSON.parse(rawGet('pq.profile') || '{}') } cat
 const STATIONS = ['1', '2'], SHIFTS = ['A', 'B', 'C'];
 const crewOf = p => p.station && p.shift ? { crew: 'Station ' + p.station + ' · ' + p.shift + ' shift', key: 's' + p.station + '-' + p.shift.toLowerCase() } : { crew: '', key: '' };
 
-async function push() {
-  if (!user || busy) return;
-  busy = true; pending = false;
+/* ---------- two devices, one account ----------
+   If another device saved after this one last synced, and this one has answers of its own (common after playing without
+   signal), neither side may replace the other. merge() keeps the better of the two: highest XP and card level, every
+   day, run and flag. a = the side used last, it wins where "better" means nothing (settings, names).
+   XP earned on both sides at once isn't added up, the higher total is kept. */
+const parse = v => { try { return JSON.parse(v) } catch (e) { return null } };
+const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+function best(a, b) {   // highest number, latest date, everything that's in either
+  if (a == null) return b; if (b == null) return a;
+  if (isObj(a) && isObj(b)) { const o = {}; for (const k of new Set([...Object.keys(b), ...Object.keys(a)])) o[k] = best(a[k], b[k]); return o }
+  if (Array.isArray(a) && Array.isArray(b) && a.every(Number.isFinite) && b.every(Number.isFinite)) return a.length === b.length ? a.map((x, i) => Math.max(x, b[i])) : a;
+  if (typeof a === typeof b && (typeof a === 'number' || typeof a === 'string')) return a > b ? a : b;
+  return a;
+}
+const union = (a, b, id = JSON.stringify) => { const m = new Map(); for (const x of [...(b || []), ...(a || [])]) m.set(id(x), x); return [...m.values()] };
+function mergeState(a, b) {
+  a = JSON.parse(JSON.stringify(a)); b = JSON.parse(JSON.stringify(b));
+  const va = a.av || {}, vb = b.av || {};   // a card whose answer changed: progress on the old answer never comes back
+  for (const id of new Set([...Object.keys(va), ...Object.keys(vb)])) { const lo = (va[id] || 1) < (vb[id] || 1) ? a : (vb[id] || 1) < (va[id] || 1) ? b : null; if (lo) for (const k of ['box', 'learn', 'hist']) if (lo[k]) delete lo[k][id] }
+  const o = best(a, b); o.streak = (a.last || '') === (b.last || '') ? Math.max(a.streak || 0, b.streak || 0) : ((a.last || '') > (b.last || '') ? a : b).streak || 0;
+  if (a.recent) o.recent = a.recent; if (a.learnOpt) o.learnOpt = a.learnOpt;
+  return o;
+}
+function mergeStreets(a, b) {
+  const o = Object.assign({}, b, a); o.xp = Math.max(a.xp || 0, b.xp || 0);
+  o.days = union(a.days, b.days).sort(); o.flags = union(a.flags, b.flags, f => f.b + '|' + f.n);
+  o.runs = union(a.runs, b.runs).sort((x, y) => (x.d || '') < (y.d || '') ? -1 : (x.d || '') > (y.d || '') ? 1 : 0).slice(-300);
+  o.st = Object.assign({}, b.st, a.st); for (const k in b.st || {}) if (a.st && a.st[k] && (b.st[k].a || 0) > (a.st[k].a || 0)) o.st[k] = b.st[k];
+  o.tests = Object.assign({}, b.tests, a.tests); for (const k in o.tests) o.tests[k] = union((a.tests || {})[k], (b.tests || {})[k]).sort((x, y) => (x.d || '') < (y.d || '') ? -1 : (x.d || '') > (y.d || '') ? 1 : 0).slice(-40);
+  const da = a.daily, db2 = b.daily; o.daily = !da || !db2 ? da || db2 || null : da.date !== db2.date ? (da.date > db2.date ? da : db2) : db2.done ? db2 : da;
+  return o;
+}
+const MERGE = { 'pq.state': mergeState, fbq_v1: mergeStreets, 'pg.best': best, 'pq.flagsent': best, 'pq.seenup': best, 'pq.flags': (a, b) => union(a, b, f => f.id) };
+function merge(a, b) {
+  const out = Object.assign({}, b, a);
+  for (const k in MERGE) { const x = parse(a[k]), y = parse(b[k]); if (x != null && y != null) out[k] = JSON.stringify(MERGE[k](x, y)) }
+  return out;
+}
+const dirty = m => (m.t || 0) > (m.synced || 0);
+const bothChanged = (m, r) => m.uid === UID() && dirty(m) && (r.updatedAt || 0) > (m.synced || 0);
+const mergeWith = (m, r) => { const mine = snapshotLocal(), theirs = r.data || {}; return (m.t || 0) >= (r.updatedAt || 0) ? merge(mine, theirs) : merge(theirs, mine) };
+
+/* Saves in a transaction: it reads the account first, so it can't replace another device's newer progress, and without
+   signal it fails instead of waiting and saving something old later. Resolves true when saved. */
+let pushing = null;
+function push() { return pushing || (pushing = push1().finally(() => { pushing = null })) }
+async function push1() {
+  if (!user || getMeta().uid !== UID()) return false;
+  busy = true; pending = false; let ok = false;
   try {
-    const now = Date.now();
-    await setDoc(doc(db, 'users', UID()), { data: snapshotLocal(), updatedAt: now }, { merge: true });
-    const m = getMeta(); m.uid = UID(); m.synced = now; if (!m.t || m.t > now) m.t = now; putMeta(m);
-    await pushBoard();
-    status = 'synced';
+    if (!navigator.onLine) throw new Error('offline');
+    let now, data, mixed; const ref = doc(db, 'users', UID());
+    await runTransaction(db, async tx => {
+      const s = await tx.get(ref), r = s.exists() ? s.data() : {}, m = getMeta();
+      now = Date.now(); mixed = (r.updatedAt || 0) > (m.synced || 0);
+      data = mixed ? mergeWith(m, r) : snapshotLocal();
+      tx.set(ref, { data, updatedAt: now }, { merge: true });
+    });
+    const m = getMeta(); m.uid = UID();
+    // mixed: the page still shows only this device's half, so stay "not synced" and merge again until the next open picks it all up
+    if (!mixed) { m.synced = now; if (!m.t || (m.t > now && !pending)) m.t = now }
+    putMeta(m);
+    await pushBoard(data);
+    status = 'synced'; ok = true;
   } catch (e) { status = 'error'; pending = true; clearTimeout(timer); timer = setTimeout(push, 15000) }
   busy = false; emit();
   if (pending && status !== 'error') schedule();
+  return ok;
 }
-async function pushBoard() {
-  let s = {}; try { s = JSON.parse(rawGet('pq.state') || '{}') } catch (e) {}
+async function pushBoard(data) {
+  let s = {}; try { s = JSON.parse(data['pq.state'] || '{}') } catch (e) {}
   const p = profile(); const xp = Math.round(s.xp || 0);
   const live = s.last === dayStr(0) || s.last === dayStr(-1);
   await setDoc(doc(db, 'board', UID()), {
@@ -216,13 +275,19 @@ async function onSignedIn(au) {
   status = 'syncing'; emit();
   try {
     const snap = await getDoc(doc(db, 'users', u.uid));
+    if (snap.metadata.fromCache) throw new Error('offline');
     if (snap.exists()) {
       const r = snap.data();
       const localNewer = m.uid === u.uid && (m.t || 0) > (r.updatedAt || 0);
       lockAuth(u, r.pin || null, await namesFor(au, r));
       if (!viaCode(au)) tidy(r);
+      if (bothChanged(m, r)) {
+        const both = mergeWith(m, r), changed = differs(both);
+        applyRemote(both); putMeta({ uid: u.uid, t: Date.now(), synced: r.updatedAt || 0 });
+        await push(); if (changed) reloadOnce(); return;
+      }
       if (localNewer) { m.uid = u.uid; putMeta(m); await push(); return }
-      const changed = JSON.stringify(snapshotLocal()) !== JSON.stringify(r.data || {});
+      const changed = differs(r.data || {});
       applyRemote(r.data || {});
       putMeta({ uid: u.uid, t: r.updatedAt || 0, synced: r.updatedAt || 0 });
       status = 'synced'; emit();
@@ -422,7 +487,7 @@ document.addEventListener('click', async e => {
   if (t.closest('[data-pqa-lock]')) { if (window.PQLock) window.PQLock.lockNow(); return }
   const tb = t.closest('[data-pqa-tab]'); if (tb) { boardTab = tb.dataset.pqaTab; render(); return }
   if (t.closest('[data-pqa-code]')) { if (window.PQLock) window.PQLock.changeCode(); return }
-  if (t.closest('[data-pqa-out]')) { await push().catch(() => {}); try { sessionStorage.setItem('pq.signout', '1') } catch (e) {} await signOut(auth); return }   // onAuthStateChanged removes it from this device
+  if (t.closest('[data-pqa-out]')) { if (dirty(getMeta()) && !await push()) { note = { t: 'No signal, so your newest progress isn’t in your account yet. Sign out once you have signal, or it would be lost.' }; render(); return } try { sessionStorage.setItem('pq.signout', '1') } catch (e) {} await signOut(auth); return }   // onAuthStateChanged removes it from this device
 });
 
 window.PQCloud = {

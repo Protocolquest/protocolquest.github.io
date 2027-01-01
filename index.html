@@ -1447,7 +1447,7 @@ function vMe(){
   <div id="pqAccount"></div>
   <div class="calls" style="margin-top:16px">${[['Day streak',S.streak],['Best streak',S.best],['Cards known',known],['Answers',S.stats.ans],['Accuracy',acc+'%'],['Best combo',S.stats.comboBest],['Calls run',Object.keys(S.calls).length+'/'+CALLS.length],['Rapid best',S.stats.rapidBest]].map(([l,v])=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
   <p style="margin-top:20px"><a class="btn" href="#news" style="display:block;text-align:center;text-decoration:none">What's new on Protocol Quest</a></p>
-  <div id="flagInbox"></div><div id="flagMine"></div>
+  <div id="flagInbox"></div><div id="flagMine"></div><div id="pqOffline"></div>
   <h2 class="sec">Progress by section</h2><div class="plist">${SECS.map(s=>{const c=PROTOS.filter(p=>p.sec===s.id).flatMap(p=>p.cards);const m=mastery(c);return `<a class="prow" href="#sec/${s.id}" style="--c:var(--${s.id});text-decoration:none;color:inherit"><span class="age">${Math.round(m*100)}%</span><div><h3>${esc(s.name)}</h3><div class="meta">${c.filter(x=>boxOf(x.id)>=2).length}/${c.length} cards known<div class="bar mbar"><i style="width:${m*100}%"></i></div></div></div><span class="chev">›</span></a>`}).join('')}</div>
   <h2 class="sec">Badges <small>${Object.keys(S.badges).length}/${BADGES.length}</small></h2><div class="badges">${BADGES.map(([id,n,d,,ic])=>`<div class="bdg ${S.badges[id]?'on':''}"><div class="ic">${svg(ic)}</div><div><b>${esc(n)}</b><small>${esc(d)}</small></div></div>`).join('')}</div>
   <h2 class="sec">Reset</h2><p class="note">Clears XP, streak and card progress everywhere it's synced.</p><button class="btn" data-go="reset" id="resetBtn">Reset all progress</button>`;
@@ -1538,4 +1538,5 @@ Promise.all(['protocols.json','pharm.json','scenarios.json'].map(f=>fetch('App/'
 </script>
 <script src="App/games.js?v=1230a"></script>
 <script src="App/updates.js"></script>
+<script src="App/offline.js"></script>
 <script type="module" src="App/cloud.js"></script>

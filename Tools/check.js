@@ -370,6 +370,16 @@ section('Written wrong answers');
 }
 
 /* ---------- 6. saved-progress keys ---------- */
+section('Offline mode');
+if (FILES.includes('sw.js')) {
+  const sw = read('sw.js'), core = grabValue(sw, 'CORE = [', ']') || [], V = t => [...new Set([...t.matchAll(/firebasejs\/([\d.]+)\//g)].map(m => m[1]))].join();
+  if (!core.length) problem('Could not find the CORE list in sw.js');
+  for (const x of core) if (!FILES.includes(x)) problem(`sw.js saves ${x}, which isn't there, so offline mode would never turn on`);
+  for (const x of FILES) if (/^(App|Fill|Streets)\/[^/]+\.(js|json|html)$/.test(x) && !core.includes(x)) problem(`${x} isn't in the CORE list in sw.js, so it would be missing without signal`);
+  if (V(sw) !== V(read('App/cloud.js'))) problem(`sw.js saves Firebase ${V(sw)} but App/cloud.js uses ${V(read('App/cloud.js'))}. They must match, or progress made without signal can be lost`);
+  cur.info = `${core.length} files saved for use without signal`;
+}
+
 section('Saved-progress KEYS');
 const ONLY_IN_LOCK = ['pq.cloud'];     // on purpose
 const keysIn = text => { const k = text && (grabValue(text, 'KEYS = [', ']') || grabValue(text, 'KEYS=[', ']')); return k ? [...k] : null };
