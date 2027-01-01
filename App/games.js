@@ -230,7 +230,7 @@ document.getElementById('view').addEventListener('click',e=>{
   if(ds.mode){const m=ds.mode;
     if(m==='dest'){PQ.startQuiz('Destination Dash','var(--pol)',X.destQs(10),{noHearts:0});return}
     if(m==='rush')return startRush();
-    if(m==='order')return orderMenu();
+    if(m==='order')return orderMenu('all');
     if(m==='chart')return chartMenu();
     const cards=pool();if(cards.length<8){PQ.toast('cards','Pick a bigger deck for this game');return}
     if(m==='ast')return startAst(cards);if(m==='match')return startMatch(cards);if(m==='swipe')return startSwipe(cards);}
@@ -410,8 +410,8 @@ let oHard=false,oSec='all',oAge='all',oQ='';
 .oempty{color:var(--mute);padding:14px;text-align:center}
 .orow[hidden],.oempty[hidden]{display:none}
 `;document.head.appendChild(st)})();
-function orderMenu(){
-  const G={type:'x'};PQ.setG(G);
+function orderMenu(sec,age){
+  const G={type:'x'};PQ.setG(G);if(sec){oSec=sec;oAge=age||'all';oQ=''}
   const all=PQ.PROTOS().filter(p=>p.flow&&p.flow.length);
   const secs=PQ.SECS.filter(s=>all.some(p=>p.sec===s.id));
   const vis=()=>all.filter(p=>(oSec==='all'||p.sec===oSec)&&(oAge==='all'||!p.age||p.age===oAge));
@@ -427,7 +427,7 @@ function orderMenu(){
     <div class="otabs" style="margin-top:0"><button class="otab ${oAge==='all'?'on':''}" data-om="age:all">Adult + Peds</button><button class="otab ${oAge==='A'?'on':''}" data-om="age:A">Adult</button><button class="otab ${oAge==='P'?'on':''}" data-om="age:P">Peds</button></div>
     <input class="osearch" id="oq" type="search" placeholder="Search protocols…" autocomplete="off" value="${esc(oQ)}">
     <div class="olist" id="olist">${rows||'<p class="oempty">Nothing here for that filter.</p>'}</div><p class="oempty" id="onone" hidden>No protocol matches that search.</p>
-    <p class="note" style="margin-top:12px">Order follows the flowchart or procedure in your book. Steps in the same box often happen together, but you're graded on printed order.</p></div></div></div></div>`);
+    <p class="note" style="margin-top:12px">Order follows the flowchart or procedure in your book. ${all.some(p=>p.flow.some(f=>f.steps.some(x=>x.g!=null)))?'Steps the book lists together count in any order within their group. Numbered steps have to match.':'Steps in the same box often happen together, but you\'re graded on printed order.'}</p></div></div></div></div>`,G);
     const q=document.getElementById('oq');
     const filt=()=>{oQ=q.value;const t=oQ.trim().toLowerCase().split(/\s+/).filter(Boolean);let n=0;document.querySelectorAll('#olist .orow').forEach(r=>{const ok=t.every(w=>r.dataset.q.includes(w));r.hidden=!ok;if(ok)n++});const nn=document.getElementById('onone');if(nn)nn.hidden=!!n||!list.length};
     q.addEventListener('input',filt);filt();
@@ -443,6 +443,12 @@ function orderMenu(){
 }
 function startOrder(hard,only,list){
   const strip=s=>s.filter(x=>!/^transport$/i.test(x.t.trim()));
+  /* Steps next to each other with the same "g" are one section of the page, like a bullet list: any order inside it counts.
+     A step without "g" has to be in its exact spot, which is what numbered steps and arrows need.
+     Returns one true/false for each placed step. */
+  const grade=c=>{const ok=c.placed.map(()=>false);for(let i=0;i<c.steps.length;){let j=i+1;if(c.steps[i].g!=null)while(j<c.steps.length&&c.steps[j].g===c.steps[i].g)j++;
+    const want=c.steps.slice(i,j).map(s=>s.t);for(let k=i;k<j&&k<c.placed.length;k++){const it=c.placed[k],n=it.k===-1?-1:want.indexOf(it.t);if(n>=0){ok[k]=true;want.splice(n,1)}}i=j}return ok};
+  const anyOrder=(c,i)=>{const g=c.steps[i].g;return g!=null&&((c.steps[i-1]||{}).g===g||(c.steps[i+1]||{}).g===g)};
   const usable=p=>{const ok=p.flow.filter(f=>strip(f.steps).length>=3);return ok.length?ok:p.flow};
   const pool=only?[only]:(list&&list.length?list:flowPool());
   const order=only?shuffle(usable(only).slice()):null;
@@ -457,13 +463,13 @@ function startOrder(hard,only,list){
   }
   function draw(){
     const c=G.cur;const color=`var(--${c.p.sec})`;
-    const placedHTML=c.placed.map((it,i)=>{let cls='';if(c.checked)cls=(it.k!==-1&&c.steps[i]&&it.t===c.steps[i].t)?'done':'bad';return `<button class="seqitem ${cls}" data-un="${i}" ${c.checked?'disabled':''}><span class="n">${i+1}</span><span class="lv ${it.lvl}">${it.lvl==='D'?'◆':it.lvl}</span><span>${esc(it.t)}</span></button>`}).join('')||'<p class="note" style="padding:10px">Tap the first intervention below…</p>';
+    const good=c.checked?grade(c):[];const placedHTML=c.placed.map((it,i)=>{let cls='';if(c.checked)cls=good[i]?'done':'bad';return `<button class="seqitem ${cls}" data-un="${i}" ${c.checked?'disabled':''}><span class="n">${i+1}</span><span class="lv ${it.lvl}">${it.lvl==='D'?'◆':it.lvl}</span><span>${esc(it.t)}</span></button>`}).join('')||'<p class="note" style="padding:10px">Tap the first intervention below…</p>';
     const left=c.items.filter(it=>!c.placed.includes(it));
     const poolHTML=left.map(it=>{const j=c.items.indexOf(it);return `<button class="seqitem ${c.checked&&it.k===-1?'done':''}" data-pl="${j}" ${c.checked?'disabled':''}><span class="n">+</span><span class="lv ${it.lvl}">${it.lvl==='D'?'◆':it.lvl}</span><span>${esc(it.t)}${c.checked&&it.k===-1?' — correctly left out':''}</span></button>`}).join('');
     let res='';
     if(c.checked){
-      const right=c.placed.filter((it,i)=>(it.k!==-1&&c.steps[i]&&it.t===c.steps[i].t)).length;
-      res=`<div class="fb ${c.ok?'good':'badf'}"><b>${c.ok?'Perfect sequence!':right+' of '+c.steps.length+' in the right spot'}</b>${c.extraPlaced?'The extra step "'+esc(c.extraT)+'" isn\'t part of this protocol branch. ':''}Book order:<ol style="margin:6px 0 0;padding-left:20px">${c.steps.map(s=>`<li><span class="lv ${s.lvl}" style="display:inline-block;margin-right:6px">${s.lvl==='D'?'◆':s.lvl}</span>${esc(s.t)}</li>`).join('')}</ol><span class="src">${esc(c.p.name)} · book p. ${c.p.p[0]}</span></div>`;
+      const right=good.filter(Boolean).length;
+      res=`<div class="fb ${c.ok?'good':'badf'}"><b>${c.ok?'Perfect sequence!':right+' of '+c.steps.length+' in the right spot'}</b>${c.extraPlaced?'The extra step "'+esc(c.extraT)+'" isn\'t part of this protocol branch. ':''}Book order:<ol style="margin:6px 0 0;padding-left:20px">${c.steps.map((s,i)=>`<li${anyOrder(c,i)?' style="border-left:3px solid var(--gold);padding-left:8px"':''}><span class="lv ${s.lvl}" style="display:inline-block;margin-right:6px">${s.lvl==='D'?'◆':s.lvl}</span>${esc(s.t)}</li>`).join('')}</ol>${c.steps.some((s,i)=>anyOrder(c,i))?'<p style="margin:8px 0 0">Steps with a gold line are listed together in the book, so any order within that group counts.</p>':''}<span class="src">${esc(c.p.name)} · book p. ${c.p.p[0]}</span></div>`;
     }
     const need=c.steps.length;
     PQ.openPlay(PQ.head(G.round/G.rounds,color,`<div class="combo">${G.score}</div>`)+`<div class="gut"><div class="stage" style="--c:${color}"><div class="qcard"><div class="qtop"><span>Round ${G.round+1}/${G.rounds} · ${c.p.age==='P'?'Peds':c.p.age==='A'?'Adult':''}</span><span>${hard?'Hard':'Standard'}</span></div><div class="qbody">
@@ -471,11 +477,11 @@ function startOrder(hard,only,list){
       <h3 style="font-size:14px;color:var(--mute);margin:16px 0 6px">YOUR SEQUENCE</h3><div class="seqlist" style="margin-top:0">${placedHTML}</div>
       ${left.length?`<h3 style="font-size:14px;color:var(--mute);margin:16px 0 6px">${c.checked?'LEFT OUT':'TAP TO PLACE'}</h3><div class="seqlist" style="margin-top:0">${poolHTML}</div>`:''}
       ${res}</div></div>
-      <div class="pfoot">${c.checked?`<button class="btn go" data-oa="next">${G.round+1<G.rounds?(only?'Next situation':'Next protocol'):'See results'}</button>`:`<button class="btn go" data-oa="check" ${c.placed.length>=need?'':'disabled style="opacity:.5"'}>Check order</button>`}</div></div></div>`);
+      <div class="pfoot">${c.checked?`<button class="btn go" data-oa="next">${G.round+1<G.rounds?(only?'Next situation':'Next protocol'):'See results'}</button>`:`<button class="btn go" data-oa="check" ${c.placed.length>=need?'':'disabled style="opacity:.5"'}>Check order</button>`}</div></div></div>`,c);
   }
   function check(e){
     const c=G.cur;c.checked=true;
-    const right=c.placed.filter((it,i)=>(it.k!==-1&&c.steps[i]&&it.t===c.steps[i].t)).length;c.extraPlaced=c.placed.some(it=>it.k===-1);c.extraT=(c.items.find(it=>it.k===-1)||{}).t;
+    const right=grade(c).filter(Boolean).length;c.extraPlaced=c.placed.some(it=>it.k===-1);c.extraT=(c.items.find(it=>it.k===-1)||{}).t;
     c.ok=right===c.steps.length&&!c.extraPlaced&&c.placed.length===c.steps.length;
     G.score+=right;G.max+=c.steps.length;
     const xp=right*4+(c.ok?15:0)+(c.ok&&hard?10:0);PQ.addXP(xp,e);
@@ -490,7 +496,7 @@ function startOrder(hard,only,list){
   };
   newRound();
 }
-X.orderFor=p=>startOrder(false,p);
+X.orderMenu=orderMenu;X.orderFor=p=>startOrder(false,p);
 X.orderList=l=>startOrder(false,null,l);X.startMatch=startMatch;X.startAst=startAst;X.startSwipe=startSwipe;
 
 /* ---- Destination Chart fill-in ---- */
@@ -522,7 +528,7 @@ function startChart(mode){
     PQ.openPlay(PQ.head(G.checked?1:filled/total,'#c0c6e0',`<div class="combo">${filled}/${total}</div>`)+`<div class="gut"><div class="stage" style="max-width:1100px;--c:#c0c6e0"><div class="qcard"><div class="qtop"><span>${esc(title)}</span><span>${G.checked?right+'/'+total+' correct':'Tap to cycle √ · √2 · ✗'}</span></div><div class="qbody" style="padding:14px">
       <div class="scroll dchart"><table class="dtab ${mode}">${head}${body}</table></div>
       ${G.checked?`<div class="fb ${right===total?'good':'badf'}"><b>${right===total?'Perfect chart!':Math.round(right/total*100)+'% correct'}</b>Red boxes show your answer crossed out, then the chart's answer. Baylor Medical Dallas and Parkland: consider air medical (CAM).<span class="src">Policy 3 · Transportation: Destination Decisions · book p. 10</span></div>`:''}
-    </div></div><div class="pfoot" style="display:grid;grid-template-columns:${G.checked?'1fr 1fr':'1fr 2fr'};gap:10px">${G.checked?`<button class="btn" data-act="quit">Done</button><button class="btn go" data-ca="again">New ${mode==='full'?'attempt':'round'}</button>`:`<button class="btn" data-ca="fillx">Blanks → ✗</button><button class="btn go" data-ca="check" ${filled<total?'disabled style="opacity:.5"':''}>Check chart</button>`}</div></div></div>`);
+    </div></div><div class="pfoot" style="display:grid;grid-template-columns:${G.checked?'1fr 1fr':'1fr 2fr'};gap:10px">${G.checked?`<button class="btn" data-act="quit">Done</button><button class="btn go" data-ca="again">New ${mode==='full'?'attempt':'round'}</button>`:`<button class="btn" data-ca="fillx">Blanks → ✗</button><button class="btn go" data-ca="check" ${filled<total?'disabled style="opacity:.5"':''}>Check chart</button>`}</div></div></div>`,G);
     G.right=right;G.total=total;
   }
   G.onClick=(e,t)=>{

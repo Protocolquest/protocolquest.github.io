@@ -232,6 +232,14 @@ select.sel{background:#0b0f26;border:1px solid var(--line);border-radius:12px;pa
 #flName,#flOther{resize:vertical;width:100%;padding:11px;background:#0b0f26;border:2px solid var(--line);border-radius:12px;font-size:16px}
 .fhint{font-size:13px;color:var(--mute);font-weight:600}
 .btn:disabled{opacity:.4;cursor:default}
+/* phone held sideways: the question goes beside the map instead of under it, so the map keeps its height */
+@media(orientation:landscape) and (max-height:520px){
+ .play:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,40%);grid-template-rows:auto auto minmax(0,1fr);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+ .play .phead,.play .pbar{grid-column:1/-1}.play .phead{padding:5px 12px}
+ #stage{grid-column:1;grid-row:3;height:100%}
+ .play .ppanel,#fpanel{grid-column:2;grid-row:3;min-height:0;max-height:none;overflow-y:auto;border-top:0;border-left:1px solid var(--line)}
+ .play .target{font-size:21px}
+}
 @keyframes pop{0%{opacity:0;transform:translate(-50%,-30%) scale(.8)}20%{opacity:1;transform:translate(-50%,-50%) scale(1.1)}100%{opacity:0;transform:translate(-50%,-110%) scale(1)}}
 </style>
 <div class="play" id="play" hidden>
@@ -461,7 +469,7 @@ function start(cfg){
     qs=S.daily.q.map(([b,n,k])=>({b,s:BX[b].s.find(s=>s.n===n),kind:k})).filter(q=>q.s)}
   if(!qs.length){openSheet(`<h2>No streets here</h2><div class="sub" style="margin-top:8px">Box ${esc(cfg.box)} has no named streets inside its red box. Try "Whole page" or another box.</div><div class="rowbtns"><button class="btn" onclick="this.closest('.sheet').hidden=true">OK</button></div>`);return}
   qs.forEach(q=>{q.miss=0;q.res=null});R0.qs=qs;R=R0;
-  $('pTitle').firstChild.textContent=MODES[cfg.mode].t;fp.hidden=true;pp.hidden=false;play.hidden=false;document.body.style.overflow='hidden';
+  $('pTitle').firstChild.textContent=MODES[cfg.mode].t;fp.hidden=true;pp.hidden=false;play.hidden=false;pushPlay();document.body.style.overflow='hidden';
   cur=null;R.t0=performance.now();tick();resize();next();
 }
 function tick(){cancelAnimationFrame(timerRAF);const f=()=>{if(!R||R.done)return;if(!R.fl)$('pTime').textContent=fmt((performance.now()-R.t0)/1000+R.pen);timerRAF=requestAnimationFrame(f)};f()}
@@ -563,7 +571,11 @@ function finish(){
   $('rHome').onclick=quit;$('rAgain').onclick=()=>{const c={mode:R.mode,box:R.box,scope:R.scope,input:R.input};start(c)};
   const nb=$('rNext');if(nb)nb.onclick=()=>{let i=ORDER.indexOf(R.box);do{i=(i+1)%ORDER.length}while(!boxStreets(ORDER[i],'box').some(s=>s.mb));start({mode:'test',box:ORDER[i]})};
 }
-function quit(){cancelAnimationFrame(timerRAF);R=null;fp.hidden=true;pp.hidden=false;play.hidden=true;document.body.style.overflow='';renderHome()}
+/* the phone's Back button or swipe leaves the game instead of changing the page behind it */
+const pushPlay=()=>{try{if(!(history.state&&history.state.pqlayer))history.pushState({pqlayer:1},'')}catch(e){}};
+addEventListener('popstate',()=>{if(!play.hidden&&!(history.state&&history.state.pqlayer))quit()});
+function quit(){try{if(history.state&&history.state.pqlayer)history.back()}catch(e){}
+  cancelAnimationFrame(timerRAF);R=null;fp.hidden=true;pp.hidden=false;play.hidden=true;document.body.style.overflow='';renderHome()}
 $('pClose').onclick=quit;
 
 // ---------- flag a wrong street ----------
@@ -623,7 +635,7 @@ $('flClear').onclick=()=>{const b=$('flClear');if(b.textContent==='Clear all'){b
 /* always there, so the map keeps its size and zoom when a road is tapped */
 function studyFlag(){if(R.q)return flagBtn(R.q);flagBtn({b:cur,s:{n:''}});const b=pp.querySelector('.flagb');b.textContent='⚑ Tap a road to flag it';b.disabled=true}
 
-function study(b){R={mode:'study',hide:false,scope:'box',paint:{},qs:[],box:b,done:false};play.hidden=false;document.body.style.overflow='hidden';
+function study(b){R={mode:'study',hide:false,scope:'box',paint:{},qs:[],box:b,done:false};play.hidden=false;pushPlay();document.body.style.overflow='hidden';
   $('pTitle').firstChild.textContent='Study';$('pSub').textContent='Box '+b;['pScore','pTime','pLeft'].forEach(i=>$(i).textContent='—');$('pBar').style.width='0';
   cur=null;resize();layer='labeled';cur=b;$('pBox').textContent=b;fitBox();
   pp.innerHTML=`<div class="seg" id="stSeg" style="display:flex"><button data-v="labeled" aria-pressed="true" style="flex:1">All names</button><button data-v="ref" aria-pressed="false" style="flex:1">Box names hidden</button><button data-v="blank" aria-pressed="false" style="flex:1">No names</button></div>

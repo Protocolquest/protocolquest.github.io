@@ -14,7 +14,11 @@ h1{font-size:clamp(24px,4vw,34px);line-height:1.05;margin:0;font-weight:900}
 .sub{color:var(--mute);font-weight:700;font-size:14px;margin-top:4px}
 .prog{font-weight:900;color:var(--gold);font-size:15px}
 .back{color:var(--xp,#7cf3ff);font-weight:800;text-decoration:underline;text-underline-offset:3px;padding:6px 0;margin-bottom:6px}
-.page{position:relative;margin-top:12px;border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 18px 50px -20px #000}
+.pgwrap{margin-top:12px;border-radius:12px;box-shadow:0 18px 50px -20px #000}
+.pgwrap.big{overflow:auto;height:calc(100svh - 210px);min-height:260px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.page{position:relative;border-radius:12px;overflow:hidden;background:#fff}
+.big .page{width:1100px}
+.zoom{margin-top:10px;min-height:44px;width:100%}.zoom[hidden]{display:none}
 .page img{display:block;width:100%;height:auto}
 .bl{position:absolute;display:flex;align-items:center;justify-content:center;background:#fff;border:2px dashed #7a86c9;border-radius:5px;color:#1a2050;font-weight:800;text-align:center;line-height:1.1;padding:0;overflow:hidden}
 .bl .num{display:grid;place-items:center;min-width:1.7em;height:1.7em;border-radius:50%;background:#1a2050;color:#fff;font-weight:900}
@@ -30,6 +34,7 @@ h1{font-size:clamp(24px,4vw,34px);line-height:1.05;margin:0;font-weight:900}
 .btn[disabled]{opacity:.45}
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--panel);border-top:1px solid var(--line);border-radius:22px 22px 0 0;box-shadow:0 -20px 60px #0009;max-height:70vh;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom,0px)}
 .sheet[hidden],.dim[hidden],.foot[hidden]{display:none}
+@media(max-width:700px){.sheet{max-height:52vh}.back{min-height:44px}}
 .sh{display:flex;align-items:center;gap:10px;padding:14px 18px 8px;max-width:980px;margin:0 auto;width:100%}
 .sh b{flex:1;font-size:18px}.sh small{color:var(--mute);font-weight:700;font-size:13px;display:block}
 .sh .x{width:40px;height:40px;border-radius:12px;background:var(--bg2);font-size:20px;font-weight:900}
@@ -80,23 +85,41 @@ function pqAdd(n){n=Math.round(n);if(n<=0)return;let p;try{p=JSON.parse(localSto
   const ks=Object.keys(p.days).sort();while(ks.length>400)delete p.days[ks.shift()];
   p.stats=p.stats||{};p.stats.pageXP=(p.stats.pageXP||0)+n;p.updatedAt=Date.now();try{localStorage.setItem('pq.state',JSON.stringify(p))}catch(e){}}
 function menu(){G=null;$('foot').hidden=true;
- const list=Object.entries(P).filter(([k,v])=>v.cat===cat&&(!q||v.title.toLowerCase().includes(q))).sort((a,b)=>a[1].page-b[1].page);
- $('app').innerHTML=`<h1>Fill in the page</h1><div class="sub">Real pages from your protocol book with the testable parts blanked. Tap a blank, pick its answer, check the page. Numbered steps and chart cells must be in their exact spot; bulleted lists can go in any order inside their own section.</div>
+ $('app').innerHTML=`<button class="back" id="bk">← Back to Protocol Quest</button><h1>Fill in the page</h1><div class="sub">Real pages from your protocol book with the testable parts blanked. Tap a blank, pick its answer, check the page. Numbered steps and chart cells must be in their exact spot; bulleted lists can go in any order inside their own section.</div>
  <div class="tabs">${CATS.map(([c,n])=>`<button class="tab ${c===cat?'on':''}" data-cat="${c}">${n} · ${Object.values(P).filter(v=>v.cat===c).length}</button>`).join('')}</div>
- <input class="srch" id="srch" placeholder="Search pages" value="${esc(q)}">
- <div class="grid" id="grid">${list.map(([k,v])=>`<button class="pc" data-p="${k}"><span class="th" style="background-image:url(../Pages/${v.img})"></span><span class="tx"><b>${esc(v.title)}</b><small>${esc(v.sub)}</small><small>${v.b.length} blanks${best[k]!=null?` · <span class="best">best ${best[k]}%</span>`:''}</small></span></button>`).join('')||'<p class="sub">No pages match.</p>'}</div>`;
- const sr=$('srch');sr.oninput=()=>{q=sr.value.trim().toLowerCase();const p=sr.selectionStart;menu();const n=$('srch');n.focus();n.setSelectionRange(p,p)}}
+ <input class="srch" id="srch" placeholder="Search pages" autocomplete="off" value="${esc(q)}">
+ <div class="grid" id="grid"></div>`;
+ $('bk').onclick=()=>{location.href='../index.html'+(BACK||'#home')};
+ const sr=$('srch');sr.oninput=()=>{q=sr.value;grid()};grid()}
+/* only the list is redrawn while typing, so the search box keeps its spaces and the keyboard stays up */
+function grid(){const w=q.toLowerCase().split(/\s+/).filter(Boolean);
+ const list=Object.entries(P).filter(([k,v])=>v.cat===cat&&w.every(x=>v.title.toLowerCase().includes(x))).sort((a,b)=>a[1].page-b[1].page);
+ $('grid').innerHTML=`${list.map(([k,v])=>`<button class="pc" data-p="${k}"><span class="th" style="background-image:url(../Pages/${v.img})"></span><span class="tx"><b>${esc(v.title)}</b><small>${esc(v.sub)}</small><small>${v.b.length} blanks${best[k]!=null?` · <span class="best">best ${best[k]}%</span>`:''}</small></span></button>`).join('')||'<p class="sub">No pages match.</p>'}`}
+let fromList=false;   // opened from the list, so Back goes to the list
 function open(k){const v=P[k];
  const order=v.b.map((b,i)=>i).sort((a,b)=>(v.b[a][1]-v.b[b][1])||(v.b[a][0]-v.b[b][0]));
  const num={};order.forEach((i,n)=>num[i]=n+1);
  const counts={};v.b.forEach(b=>counts[b[4]]=(counts[b[4]]||0)+1);
  const pos=new Set(v.og||[]);
  G={k,v,order,num,counts,pos,bank:shuffle(Object.keys(counts)),ans:{},res:null,sel:null};
- $('app').innerHTML=`<button class="back" id="bk">${BACK?'← Back to Protocol Quest':'← All pages'}</button><div class="hd"><div><h1>${esc(v.title)}</h1><div class="sub">${esc(v.sub)}</div></div><div class="prog" id="prog"></div></div><div id="res"></div><div class="page" id="page"><img src="../Pages/${v.img}" alt="${esc(v.title)} page" id="img"></div><p class="sub" style="margin-top:12px">Tap a numbered blank, then pick what goes there. Tap a filled blank to change it.${v.auto?' Answers were read off the page automatically, so a few may have small typos.':''}</p>`;
- $('bk').onclick=()=>{if(BACK){location.href='../index.html'+BACK}else menu()};$('foot').hidden=false;
+ $('app').innerHTML=`<button class="back" id="bk">${BACK&&!fromList?'← Back to Protocol Quest':'← All pages'}</button><div class="hd"><div><h1>${esc(v.title)}</h1><div class="sub">${esc(v.sub)}</div></div><div class="prog" id="prog"></div></div><div id="res"></div><button class="btn zoom" id="zm"></button><div class="pgwrap" id="wrap"><div class="page" id="page"><img src="../Pages/${v.img}" alt="${esc(v.title)} page" id="img"></div></div><p class="sub" style="margin-top:12px">Tap a numbered blank, then pick what goes there. Tap a filled blank to change it.${v.auto?' Answers were read off the page automatically, so a few may have small typos.':''}</p>`;
+ $('bk').onclick=()=>{if(fromList)history.back();else if(BACK)location.href='../index.html'+BACK;else menu()};$('foot').hidden=false;
  if(window.PQFlag)$('app').appendChild(PQFlag.button({kind:'page',id:'fill:'+k,where:'Fill in the page · book p. '+v.page,title:v.title}));
- const img=$('img');img.complete?draw():img.onload=draw;scrollTo(0,0);
+ big=null;zoom();$('zm').onclick=()=>{big=!isBig();zoom();if(isBig()){const i=G.order.find(k=>G.ans[k]==null);if(i!=null)show(i)}};
+ const img=$('img'),go=()=>{draw();if(isBig())show(G.order[0])};img.complete&&img.naturalWidth?go():img.onload=go;scrollTo(0,0);
 }
+/* On a phone the whole page is too small to read or tap, so it opens zoomed in and you drag it around. The button switches back. */
+let big=null;
+const small=()=>$('app').clientWidth<700,isBig=()=>small()&&big!==false;
+function zoom(){const w=$('wrap');if(!w)return;w.classList.toggle('big',isBig());$('zm').hidden=!small();$('zm').textContent=isBig()?'Show the whole page':'Zoom in'}
+/* bring a blank into the part of the page that the answer list doesn't cover */
+function show(i){const w=$('wrap');if(!w)return;
+ $('app').style.paddingBottom=$('sheet').hidden?'':'75vh';   // room to scroll the last blanks above the answer list
+ if(!isBig()){const e=document.querySelector('.bl.sel'),top=$('sheet').getBoundingClientRect().top;if(e&&!$('sheet').hidden){const r=e.getBoundingClientRect();if(r.bottom>top-16||r.top<16)scrollBy(0,r.bottom-top/2)}return}
+ const b=G.v.b[i],sc=$('page').clientWidth/W,sh=$('sheet').hidden?0:$('sheet').getBoundingClientRect().top;
+ if(sh){const t=w.getBoundingClientRect();if(t.top>60)scrollBy(0,t.top-60)}
+ const t=w.getBoundingClientRect(),vis=Math.max(80,(sh?Math.min(sh,t.bottom):t.bottom)-Math.max(0,t.top));
+ w.scrollTo({left:(b[0]+b[2])/2*sc-w.clientWidth/2,top:(b[1]+b[3])/2*sc-vis/2})}
 function grade(){const v=G.v,ok={},miss={};const groups={};
  v.b.forEach((b,i)=>{(groups[b[6]]=groups[b[6]]||[]).push(i)});
  for(const [g,ix] of Object.entries(groups)){
@@ -131,8 +154,8 @@ function sheet(i){G.sel=i;draw();const b=G.v.b[i],a=G.ans[i],posn=G.pos.has(b[6]
  $('shF').innerHTML=f;
  $('opts').innerHTML=G.res?'':G.bank.map(t=>{const left=G.counts[t]-used(t);const cur=a===t;return `<button class="opt ${cur?'cur':''} ${!left&&!cur?'out':''}" data-a="${esc(t)}"><span>${esc(t)}</span>${G.counts[t]>1?`<em>${left} left</em>`:''}${cur?'<em>here · tap to clear</em>':''}</button>`}).join('');
  if(G.res&&window.PQFlag)$('shF').appendChild(PQFlag.button({kind:'blank',id:'fill:'+G.k+':'+i,where:'Fill in the page · '+G.v.title+' · book p. '+G.v.page,title:'Blank '+G.num[i]+(b[5]?' · '+b[5]:''),detail:'Book answer: '+b[4]+(a!=null?' · I put: '+a:'')}));
- $('sheet').hidden=false;$('dim').hidden=false;$('opts').scrollTop=0}
-function close(){$('sheet').hidden=true;$('dim').hidden=true;if(G)G.sel=null;draw()}
+ $('sheet').hidden=false;$('dim').hidden=false;$('opts').scrollTop=0;show(i)}
+function close(){$('sheet').hidden=true;$('app').style.paddingBottom='';$('dim').hidden=true;if(G)G.sel=null;draw()}
 $('opts').onclick=e=>{const t=e.target.closest('[data-a]');if(!t||!G)return;const a=t.dataset.a,i=G.sel;
  if(G.ans[i]===a){delete G.ans[i];close();return}
  if(G.counts[a]-used(a)<=0){const j=Object.keys(G.ans).find(k=>G.ans[k]===a);delete G.ans[j]}
@@ -146,8 +169,10 @@ $('check').onclick=()=>{if(!G)return;
  $('res').innerHTML=`<div class="res ${r===n?'ok':'no'}">${r===n?'Perfect page!':r+' of '+n+' correct ('+pct+'%). Tap a red box to see what belongs there.'}</div>`;draw();scrollTo({top:0,behavior:'smooth'})};
 const pk=$('peek'),on=()=>$('page')&&$('page').classList.add('hidebl'),off=()=>$('page')&&$('page').classList.remove('hidebl');
 pk.onpointerdown=on;pk.onpointerup=off;pk.onpointerleave=off;pk.onpointercancel=off;
-new ResizeObserver(()=>draw()).observe(document.body);
-document.addEventListener('click',e=>{const c=e.target.closest('[data-cat]');if(c){cat=c.dataset.cat;menu();return}const t=e.target.closest('[data-p]');if(t)open(t.dataset.p)});
+new ResizeObserver(()=>{if(G)zoom();draw()}).observe(document.body);
+document.addEventListener('click',e=>{const c=e.target.closest('[data-cat]');if(c){cat=c.dataset.cat;q='';menu();return}const t=e.target.closest('[data-p]');if(t){fromList=true;try{history.pushState({pqpage:1},'')}catch(e){}open(t.dataset.p)}});
+/* the phone's Back button or swipe: close the answer list first, then go back to the list of pages */
+addEventListener('popstate',()=>{if(!G||!fromList)return;if(!$('sheet').hidden)close();fromList=false;menu();scrollTo(0,0)});
 fetch('../App/pagegames.json').then(r=>r.json()).then(d=>{P=d;const k=QS.get('p');if(k&&P[k]){cat=P[k].cat;open(k)}else menu()}).catch(()=>{$('app').innerHTML='<p>Could not load the pages.</p>'});
 }
 </script>

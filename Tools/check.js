@@ -8,6 +8,10 @@
 
    "Before" means the live site: origin/main, refreshed from GitHub first. Older versions in the git
    history are compared too, as notes. To compare with something else: --base=<branch or commit>
+   One department's own folder, before it's part of the app:
+     node Tools/check.js --dept=<folder> --strict --ban=CFD,Crowley
+   --strict means every card needs its page (p) and exact line (s). --ban lists words that belong to other departments.
+   No script can tell whether a dose is right. A person still compares every dose card with the page.
    After an upload, GitHub runs this by itself with --base set to the version before that upload
    (.github/workflows/check.yml), because by then the live site is already the new version. */
 'use strict';
@@ -69,7 +73,7 @@ const protoName = p => p.name + ({ A: ' (adult)', P: ' (peds)' }[p.age] || '');
 const ID_FILES = ['App/protocols.json', 'App/scenarios.json', 'App/pharm.json', 'App/rx.json', 'App/pagegames.json', 'Streets/streets.js'];
 const KINDS = {
   protocol: ['App/protocols.json', d => d.map(p => [p.id, p.name])],
-  card: ['App/protocols.json', d => d.flatMap(p => p.cards.map(c => [c.id, `"${c.q}" in ${protoName(p)}`, c.q + '\n' + c.a, protoName(p)]))],
+  card: ['App/protocols.json', d => d.flatMap(p => p.cards.map(c => [c.id, `"${c.q}" in ${protoName(p)}`, c.q + '\n' + c.a, protoName(p), c.v || 1]))],
   call: ['App/scenarios.json', d => d.map(c => [c.id, c.title])],
   drug: ['App/pharm.json', d => d.drugs.map(x => [x.id, x.name])],
   // drug and Rx card ids are built from the question wording, so ask the app's own function for them
@@ -81,9 +85,23 @@ const KINDS = {
 };
 function cardsFrom(html, fn, list) {
   const f = html && grabFn(html, fn);
-  return f ? list.flatMap(x => f(x).map(c => [c.id, `"${c.q}"`, c.q + '\n' + c.a])) : null;
+  return f ? list.flatMap(x => f(x).map(c => [c.id, `"${c.q}"`, c.q + '\n' + c.a, '', c.v || 1])) : null;
 }
 const parseData = (file, text) => JSON.parse(file.endsWith('.js') ? text.replace(/^\s*window\.FBS\s*=/, '').replace(/;\s*$/, '') : text);
+
+/* ---------- one department's folder (--dept) ---------- */
+const option = n => (process.argv.find(a => a.startsWith(`--${n}=`)) || '').slice(n.length + 3);
+if (process.argv.some(a => /^--dept(=|$)/.test(a))) {
+  const dir = path.resolve(option('dept'));
+  if (!option('dept') || !fs.existsSync(dir)) { console.error('Could not run: no such folder. Use --dept=<folder>'); process.exit(2) }
+  const c = checkContent(dir, { strict: process.argv.includes('--strict'), ban: option('ban').split(',').map(s => s.trim()).filter(Boolean) });
+  console.log(`Protocol Quest department check\n${c.info}\n`);
+  for (const [title, map] of [['PROBLEMS', c.errors], ['NOTES', c.warns]]) {
+    console.log(`${title}: ${[...map.values()].reduce((n, l) => n + l.length, 0)}`);
+    for (const [k, l] of map) { console.log(`  ${k}: ${l.length}`); (ALL ? l : l.slice(0, 5)).forEach(x => console.log('    - ' + x)); if (!ALL && l.length > 5) console.log(`    ...and ${l.length - 5} more. Add --all to list them`) }
+  }
+  process.exit(c.errors.size ? 1 : 0);
+}
 
 /* ---------- 1. JSON ---------- */
 section('JSON files');
@@ -344,6 +362,100 @@ else {
   cur.info = `compared with ${wanted ? 'the version before' : 'the live site'} (${sha.slice(0, 7)}) and ${past.length} older versions`;
 }
 
+/* ---------- changed answers ---------- */
+/* A card whose answer really changed needs "v" raised, so people who learned the old answer see it as new again.
+   Rewording doesn't need it, and a script can't tell which it was, so this only reminds. */
+section('Changed answers');
+{
+  const same = s => s.slice(s.indexOf('\n') + 1).toLowerCase().replace(/[^a-z0-9<>≤≥%./]+/g, ' ').trim(), changed = [];
+  let n = 0;
+  for (const kind of ['card', 'drug card']) {
+    const old = new Map((LIVE[kind] || []).map(x => [x[0], x]));
+    for (const x of NOW[kind] || []) {
+      const o = old.get(x[0]);
+      if (!o) continue;
+      if (x[4] < o[4]) problem(`${kind} ${x[0]}: "v" went down from ${o[4]} to ${x[4]}. It can only go up: ${x[1]}`);
+      if (same(o[2]) === same(x[2])) continue;
+      n++;
+      if (x[4] === o[4]) changed.push({ id: x[0], text: `${kind} ${x[0]} has a different answer now. If the meaning changed, raise "v" to ${o[4] + 1} so it goes back to not learned: ${x[1]}`, group: `${kind}s have a different answer now with the same "v". Raise it on the ones whose meaning changed` });
+    }
+  }
+  summarize(changed, note);
+  cur.info = `${n} compared with ${wanted ? 'the version before' : 'the live site'}`;
+}
+
+/* ---------- department content ---------- */
+/* Works on the main app or on any department's own folder that holds App/, Pages/ and maybe Streets/. */
+function checkContent(root, { strict = false, ban = [] } = {}) {
+  const errors = new Map(), warns = new Map();
+  const add = (map, k, x) => map.set(k, [...(map.get(k) || []), x]);
+  const err = (k, x) => add(errors, k, x), warn = (k, x) => add(warns, k, x);
+  const has = f => fs.existsSync(path.join(root, f)), text = f => fs.readFileSync(path.join(root, f), 'utf8').replace(/^\uFEFF/, '');
+  const load = (f, need) => {
+    if (!has(f)) { if (need) err('Missing file', f); return null }
+    try { return parseData(f, text(f)) } catch (e) { err("File doesn't parse", `${f}: ${e.message}`); return null }
+  };
+  const page = n => has(`Pages/p-${String(n).padStart(3, '0')}.jpg`);
+  const protos = load('App/protocols.json', true) || [], seen = new Map(), byQ = new Map(), used = new Set();
+  let cards = 0;
+  for (const p of protos) {
+    const who = protoName(p), rng = p.p || [];
+    if (!rng.length) err('Protocol has no page numbers', who);
+    else for (let n = rng[0]; n <= rng[rng.length - 1]; n++) { used.add(n); if (!page(n)) err('Page image missing', `${who}: p. ${n}`) }
+    if (!(p.cards || []).length) err('Protocol has no cards', who);
+    for (const c of p.cards || []) {
+      cards++;
+      const q = String(c.q || '').trim(), a = String(c.a || '').trim(), tag = `${who}: ${q.slice(0, 90)}`;
+      if (!q || !a || !c.id) err('Card missing its ID, question or answer', tag);
+      if (seen.has(c.id)) { if (seen.get(c.id) !== q + '\n' + a) err('Same ID on two different cards', tag); else (strict ? err : warn)('Same card and ID used twice', tag) }
+      seen.set(c.id, q + '\n' + a);
+      byQ.set(q.toLowerCase(), new Set([...(byQ.get(q.toLowerCase()) || []), a]));
+      if (/^([^:]{3,}): \1:/i.test(q)) warn('Label repeated in the question', tag);
+      if (/\bstep \d+\b/i.test(q)) warn('Step number card', tag);
+      if (strict && !(c.p && c.s)) err('Card has no page or source line', tag);
+      if (c.p && rng.length && (c.p < rng[0] || c.p > rng[rng.length - 1])) err('Card page is outside its protocol', tag);
+      if (c.ex && !/not /i.test(c.ex.src || '')) warn('Extra note not labeled as outside info', tag);
+    }
+  }
+  for (const [q, a] of byQ) if (a.size > 1) (strict ? err : warn)('Same question, different answers', `${q.slice(0, 90)} -> ${[...a].join(' | ').slice(0, 140)}`);
+  const images = has('Pages') ? fs.readdirSync(path.join(root, 'Pages')).map(f => (f.match(/^p-(\d+)\.jpg$/) || [])[1]).filter(Boolean).map(Number) : [];
+  const spare = images.filter(n => !used.has(n)).sort((a, b) => a - b);
+  if (protos.length && spare.length) warn('Book page not used by any protocol', spare.join(', '));
+  for (const d of (load('App/pharm.json') || {}).drugs || []) {
+    if (!(d.doses || []).length) warn('Drug has no doses', d.name);
+    for (const r of d.doses || []) if (!r.dose || !r.ind) err('Dose is missing its dose or indication', d.name);
+  }
+  for (const s of load('App/scenarios.json') || []) (s.steps || []).forEach((st, i) => {
+    const o = st.o || [], c = st.c || [];
+    if (o.length && (!c.length || c.some(x => !(x in o)))) err('Call decision has no valid answer', `${s.title}, decision ${i + 1}`);
+    if (st.p && !page(st.p)) err('Page image missing', `${s.title}: p. ${st.p}`);
+  });
+  for (const [k, g] of Object.entries(load('App/pagegames.json') || {})) if (!has('Pages/' + g.img)) err('Page image missing', `fill-in page ${k}: ${g.img}`);
+  load('App/dest.json');
+  let boxes = 0, streets = 0;
+  for (const [b, v] of Object.entries((load('Streets/streets.js') || {}).boxes || {})) {
+    boxes++;
+    for (const k of ['blank', 'ref', 'labeled']) if (!has(`Streets/Maps/${b}_${k}.jpg`)) err('Map image missing', `${b}_${k}.jpg`);
+    if ((v.poly || []).length < 3) err('Box has no boundary', b);
+    if (!v.s.some(s => s.b)) (strict ? err : warn)('Box has no streets inside it', b);
+    for (const s of v.s) {
+      streets++;
+      if (!s.n || (s.r || []).length < 4) err('Street is missing its name or line', `box ${b}: ${s.n}`);
+      if (s.b && !(s.mb || []).length) (strict ? err : warn)('Street in the box has no marker', `box ${b}: ${s.n}`);
+    }
+  }
+  if (ban.length) {
+    const re = new RegExp('\\b(' + ban.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')\\b', 'i');
+    const walk = (f, o) => { if (typeof o === 'string') { if (re.test(o)) err("Another department's name", `${f}: ${o.slice(0, 90)}`) } else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) { if (re.test(k)) err("Another department's name", `${f}: ${k.slice(0, 90)}`); walk(f, v) } };
+    if (has('App')) for (const f of fs.readdirSync(path.join(root, 'App')).filter(f => f.endsWith('.json'))) walk('App/' + f, load('App/' + f));
+    walk('Streets/streets.js', load('Streets/streets.js'));
+  }
+  return { errors, warns, info: `${protos.length} protocols, ${cards} cards, ${images.length} pages, ${boxes} map boxes, ${streets} streets` };
+}
+const listed = (map, add) => { for (const [k, l] of map) add(`${k}: ${l.length}${l.length === 1 ? '' : ' in total'}. ${(ALL ? l : l.slice(0, 1)).join('  AND  ')}${!ALL && l.length > 1 ? '  (--all lists them)' : ''}`) };
+section('Content');
+{ const c = checkContent(ROOT); listed(c.errors, problem); listed(c.warns, note); cur.info = c.info }
+
 /* ---------- written wrong answers ---------- */
 /* A card can carry its own wrong answers in `w`. The app only uses the list if at least 3 are usable. */
 section('Written wrong answers');
@@ -370,6 +482,17 @@ section('Written wrong answers');
 }
 
 /* ---------- 6. saved-progress keys ---------- */
+section('Treatment Order groups');
+{
+  let n = 0;
+  for (const p of JSON.parse(read('App/protocols.json'))) for (const f of p.flow || []) {
+    const seen = new Set(); let last;
+    for (const x of f.steps) { if (x.g != null && x.g !== last) { if (seen.has(x.g)) problem(`${protoName(p)}, ${f.label}: group "${x.g}" is split up. Steps in one group must be next to each other, or give the second part another name`); seen.add(x.g); n++ } last = x.g }
+    for (const g of seen) if (f.steps.filter(x => x.g === g).length < 2) problem(`${protoName(p)}, ${f.label}: group "${g}" has only one step`);
+  }
+  cur.info = n + ' groups where any order counts';
+}
+
 section('Offline mode');
 if (FILES.includes('sw.js')) {
   const sw = read('sw.js'), core = grabValue(sw, 'CORE = [', ']') || [], V = t => [...new Set([...t.matchAll(/firebasejs\/([\d.]+)\//g)].map(m => m[1]))].join();

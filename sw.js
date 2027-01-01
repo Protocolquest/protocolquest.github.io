@@ -11,7 +11,7 @@
      self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.map(x=>caches.delete(x)))).then(()=>self.registration.unregister()))); */
 const CACHE = 'pq-offline-1';
 const FB = 'https://www.gstatic.com/firebasejs/13.5.1/';
-const CORE = ['index.html', 'App/lock.js', 'App/flag.js', 'App/games.js', 'App/updates.js', 'App/offline.js', 'App/cloud.js',
+const CORE = ['index.html', 'App/lock.js', 'App/flag.js', 'App/games.js', 'App/updates.js', 'App/offline.js', 'App/cloud.js', 'App/icon.png',
   'App/protocols.json', 'App/pharm.json', 'App/scenarios.json', 'App/rx.json', 'App/dest.json', 'App/pagegames.json', 'App/updates.json',
   'Fill/index.html', 'Streets/index.html', 'Streets/crew.html', 'Streets/streets.js'];
 const LIBS = ['firebase-app.js', 'firebase-auth.js', 'firebase-firestore.js'].map(f => FB + f);

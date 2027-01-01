@@ -1,5 +1,23 @@
 [
   {
+    "n": 17,
+    "date": "2026-12-31",
+    "title": "Fixes across the app",
+    "why": "Your XP, streaks and scores stay the same.",
+    "items": [
+      "Typed answers are stricter where it matters: numbers, units, \"not\", left or right, and greater or less have to match. Small spelling mistakes are still fine.",
+      "On a phone, the explanation now scrolls into view after you answer.",
+      "Treatment Order and Fill in the page each have a button on the Protocols page, and Treatment Order is on every protocol that has one. Search for a protocol or try Hard mode.",
+      "Fill in the page opens zoomed in on phones, so the boxes are big enough to read and tap.",
+      "Streets works with the phone sideways.",
+      "Your phone's Back button or swipe now closes the game you're in.",
+      "Progress shows the same number everywhere. Yours may look higher in some places, never lower.",
+      "Big tests open right away, 25 questions at a time.",
+      "The Daily Challenge counts once you answer all 10. The 25 XP for finishing a Learn set is earned by finishing it, not by opening it again.",
+      "The app has its own Home Screen icon."
+    ]
+  },
+  {
     "n": 16,
     "date": "2026-12-31",
     "title": "Works without signal",

@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta charset="utf-8">
 <script src="App/lock.js"></script>
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><title>Protocol Quest</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="App/icon.png"><link rel="icon" href="App/icon.png"><title>Protocol Quest</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -405,6 +405,15 @@ const DCPAIR={'dc:fent:36:ation: dose?':'dc:fent:peds-sedation','dc:dph:48:ction
 const loadState=r=>{const s=Object.assign(blank(),r);if(!r.split)for(const [a,b] of Object.entries(DCPAIR))for(const m of [s.box,s.learn])if(m&&m[a]!==undefined&&m[b]===undefined)m[b]=m[a];return s};
 let S=blank();
 try{const raw=localStorage.getItem('pq.state');if(raw)S=loadState(JSON.parse(raw))}catch(e){}
+/* When a card's answer really changes (new protocol book), raise "v" on it: "v":2, then 3. For drug doses, put it on the dose.
+   Anyone who had learned the old answer gets that card back as new, once. S.av remembers the version each person is on.
+   Like split above, this is only in memory until the next answer is saved. XP, streaks and scores don't change. */
+function newAnswers(){
+  if(!PROTOS.length)return 0;let n=0;const av=S.av=S.av||{};
+  for(const c of [...PROTOS.flatMap(p=>p.cards),...DRUGS.flatMap(drugCards)]){if(!(c.v>1)||(av[c.id]||1)>=c.v)continue;
+    if(S.box[c.id]!==undefined||(S.learn&&S.learn[c.id]!==undefined))n++;
+    delete S.box[c.id];if(S.learn)delete S.learn[c.id];if(S.hist)delete S.hist[c.id];av[c.id]=c.v}
+  return n}
 let dbRef=null,syncTimer=null,writing=false,dirty=false,syncState='local';
 function save(){
   S.updatedAt=Date.now();
@@ -427,7 +436,7 @@ async function flush(){
     const snap=await dbRef.get();
     if(snap.exists&&!snap.metadata?.fromCache){
       const r=snap.data()||{};
-      if((r.updatedAt||0)>(S.updatedAt||0)){S=loadState(JSON.parse(JSON.stringify(r)));try{localStorage.setItem('pq.state',JSON.stringify(S))}catch(e){};syncState='synced';hud();route();}
+      if((r.updatedAt||0)>(S.updatedAt||0)){S=loadState(JSON.parse(JSON.stringify(r)));newAnswers();try{localStorage.setItem('pq.state',JSON.stringify(S))}catch(e){};syncState='synced';hud();route();}
       else if((S.updatedAt||0)>(r.updatedAt||0)){dirty=true;flush()}
       else syncState='synced';
     }else if(!snap.exists&&S.updatedAt){dirty=true;flush()}
@@ -491,7 +500,9 @@ function confetti(){
 /* ---------------- mastery ---------------- */
 const boxOf=id=>S.box[id]||0;
 function tally(id,ok){if(!id)return;S.hist=S.hist||{};const h=S.hist[id]||(S.hist[id]=[0,0]);h[ok?0:1]++}
-const mastery=cards=>cards.length?cards.reduce((a,c)=>a+Math.min(boxOf(c.id),3)/3,0)/cards.length:0;
+/* one progress number everywhere: each card counts its best result, from quizzes and flashcards (box) or from Learn */
+const cardPct=id=>Math.max(Math.min(boxOf(id),3)/3,[0,.15,.6,1][Math.min(lStage(id),3)]);
+const mastery=cards=>cards.length?cards.reduce((a,c)=>a+cardPct(c.id),0)/cards.length:0;
 const starsOf=m=>m>=.999?3:m>=.67?2:m>=.34?1:0;
 const starsHTML=m=>{const n=starsOf(m);return '<span class="stars">'+[0,1,2].map(i=>`<svg viewBox="0 0 24 24" style="color:${i<n?'var(--gold)':'#3a4180'}">${IC.star}</svg>`).join('')+'</span>'};
 const ageLabel=a=>a==='A'?'ADULT':a==='P'?'PEDS':'ALL AGES';
@@ -646,7 +657,21 @@ function drugQ(d,kind){
 
 /* ---------------- play engine ---------------- */
 let G=null;
-function openPlay(html){const p=$('#play');p.innerHTML=html;p.hidden=false;document.body.style.overflow='hidden';p.scrollTop=0;addFlags()}
+/* key = what is on screen (the question object). Drawing the same one again keeps your place, and once it's answered
+   the explanation is scrolled into view. A new key starts at the top. */
+let playKey=null;
+function openPlay(html,key){const p=$('#play'),same=key!=null&&key===playKey&&!p.hidden,top=same?p.scrollTop:0,had=same&&!!p.querySelector('.fb,.ans');
+  if(p.hidden)pushLayer();
+  playKey=key??null;p.innerHTML=html;p.hidden=false;document.body.style.overflow='hidden';p.scrollTop=top;addFlags();if(same&&!had)showAnswer(p)}
+function showAnswer(p){const a=p.querySelector('.wcmp,.fb,.ans');if(!a)return;
+  const box=[...p.querySelectorAll('.fb,.xinfo,.ans')].pop(),ft=p.querySelector('.pfoot'),h=p.clientHeight-(ft?ft.offsetHeight:0)-8;
+  const t=a.getBoundingClientRect().top-p.getBoundingClientRect().top,b=box.getBoundingClientRect().bottom-p.getBoundingClientRect().top;
+  if(b>h)p.scrollTo({top:p.scrollTop+Math.min(b-h,t-12),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}
+/* the phone's Back button or swipe closes a game or a book page, instead of changing the page behind it */
+const pushLayer=()=>{try{if(!(history.state&&history.state.pqlayer))history.pushState({pqlayer:1},'')}catch(e){}};
+const popLayer=()=>{try{if(history.state&&history.state.pqlayer)history.back()}catch(e){}};
+function quitPlay(){if(G&&G.timer)clearInterval(G.timer);if(G&&G.stop)G.stop();closePlay()}
+addEventListener('popstate',()=>{if(history.state&&history.state.pqlayer)return;if(!$('#modal').hidden)closeModal();else if(!$('#play').hidden)quitPlay()});
 /* ---- ⚑ flags: what is on screen right now, and what was asked this round ---- */
 let ASKED=[];
 const asked=x=>{if(x)ASKED.push(x)};
@@ -684,7 +709,7 @@ function pageFlag(rr,arg){
   if(rr==='me')return{kind:'site',id:'page:me',where:'Site',title:'Profile page'};
   return{kind:'site',id:'page:home',where:'Site',title:'Protocols home page'}}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-tflag]');if(!t)return;for(const p of PROTOS){const c=p.cards.find(x=>x.id===t.dataset.tflag);if(c){PQFlag.open(cardF(c,'Terms'),()=>t.classList.add('on'));return}}});
-function closePlay(){ASKED=[];$('#play').hidden=true;$('#play').innerHTML='';document.body.style.overflow='';G=null;route()}
+function closePlay(){ASKED=[];$('#play').hidden=true;$('#play').innerHTML='';document.body.style.overflow='';G=null;playKey=null;popLayer();route()}
 function head(prog,color,extra=''){return `<div class="gut"><div class="phead" style="--c:${color}"><button class="x" data-act="quit" aria-label="Quit">${svg('x')}</button><div class="bar"><i style="width:${Math.round(prog*100)}%"></i></div>${extra}</div></div>`}
 function hearts(n){return `<div class="hearts">${[0,1,2].map(i=>`<svg viewBox="0 0 24 24" class="${i<n?'':'lost'}">${IC.heartS}</svg>`).join('')}</div>`}
 
@@ -705,7 +730,7 @@ function renderQ(){
   <div class="opts">${q.o.map((o,i)=>{let cls='';if(g.answered){const isC=q.c.includes(i),isS=g.sel.has(i);cls=isC&&isS?'right':isS?'wrong':isC?'right miss':''}else if(g.sel.has(i))cls='sel';return `<button class="opt ${cls}" data-o="${i}" ${g.answered?'disabled':''}><span class="k">${q.multi?(g.answered&&q.c.includes(i)?'✓':''):'ABCDEF'[i]}</span><span>${esc(o)}</span></button>`}).join('')}</div>`;
   if(g.answered){const ok=g.lastOk;h+=`<div class="fb ${ok?'good':'badf'}"><b>${ok?pick(['Nailed it.','Clean.','Textbook.','That’s the one.']):pick(['Not quite.','Close — review this.','Missed it.'])}</b>${esc(q.x||'')}${q.card?`<span class="src">${esc(protoName(q.card))}</span>`:''}</div>${exHTML(q.card)}`}
   h+=`</div></div><div class="pfoot">${g.answered?`<button class="btn go" data-act="next">${g.i+1<g.qs.length&&g.hearts>0?'Continue':'See results'}</button>`:q.multi?`<button class="btn go" data-act="check" ${g.sel.size?'':'disabled style="opacity:.5"'}>Check</button>`:''}</div></div></div>`;
-  openPlay(h);
+  openPlay(h,q);
 }
 const protoOf=new Map();const protoName=c=>{const p=protoOf.get(c.id);return p?`${ageLabel(p.age)} · ${p.name} · book p. ${p.p[0]}`:''};
 function answer(ev){
@@ -719,10 +744,11 @@ function answer(ev){
 function finishQuiz(){
   const g=G;const perfect=g.right===g.qs.length;
   if(perfect){const b=Math.round(30*g.mult);addXP(b);g.xp+=b;confetti()}
-  if(g.daily&&S.daily!==today()){S.daily=today();checkBadges();save()}
-  if(g.onDone)g.onDone(g);
   const out=g.hearts<=0&&g.i+1<g.qs.length;
-  openPlay(head(1,g.color)+`<div class="gut"><div class="stage res" style="--c:${g.color}"><div class="big">${g.right}/${g.qs.length}</div><h2>${out?'Out of hearts — regroup and run it back':perfect?'Perfect round!':g.right/g.qs.length>=.7?'Solid shift.':'Keep grinding.'}</h2>
+  if(g.daily&&!out&&S.daily!==today()){S.daily=today();checkBadges();save()}   // running out of hearts isn't finishing
+  if(g.daily&&out)g.again=()=>quick('daily');
+  if(g.onDone)g.onDone(g);
+  openPlay(head(1,g.color)+`<div class="gut"><div class="stage res" style="--c:${g.color}"><div class="big">${g.right}/${g.qs.length}</div><h2>${out?(g.daily?'Out of hearts. Answer all '+g.qs.length+' to finish today’s challenge.':'Out of hearts — regroup and run it back'):perfect?'Perfect round!':g.right/g.qs.length>=.7?'Solid shift.':'Keep grinding.'}</h2>
   <div class="row"><div class="stat"><b>+${Math.round(g.xp)}</b><span>XP earned${perfect?' (incl. +30 perfect)':''}</span></div><div class="stat"><b>${S.streak}</b><span>day streak</span></div><div class="stat"><b>${Math.round(g.right/Math.max(1,g.i+1)*100)}%</b><span>accuracy</span></div></div>
   ${g.miss.length?`<div class="misses"><h3 style="font-size:18px">Review</h3>${g.miss.map(q=>`<div><b>${esc(q.q)}</b>${esc(q.o.filter((_,i)=>q.c.includes(i)).join(' · '))}</div>`).join('')}</div>`:''}
   <div class="pfoot" style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button class="btn" data-act="quit">Done</button><button class="btn go" data-act="again">Play again</button></div></div></div>`);
@@ -741,7 +767,7 @@ function renderF(){
   h+=`<div class="gut"><div class="stage" style="--c:${g.color}"><div class="qcard"><div class="qtop"><span>${esc(g.title)} · ${g.i+1}/${g.cards.length}</span><span>${['New','Learning','Known','Known','Mastered'][boxOf(c.id)]}</span></div>
   <div class="qbody flash" data-act="flip"><div class="qq">${esc(c.q)}</div>${g.shown?`<div class="ans">${esc(c.a)}</div>${c.n?`<div class="note">${esc(c.n)}</div>`:''}<div class="note">${esc(protoName(c))}</div>${exHTML(c)}`:'<div class="tap">TAP TO FLIP · SPACE</div>'}</div></div>
   <div class="pfoot">${g.shown?'<div class="grade"><button class="btn go again" data-act="again1">Again</button><button class="btn go gotit" data-act="got">Got it</button></div>':'<button class="btn go" data-act="flip">Show answer</button>'}</div></div></div>`;
-  openPlay(h);
+  openPlay(h,c);
 }
 function gradeF(ok,ev){
   const g=G,c=g.cards[g.i];S.stats.cards++;asked(cardF(c,'Flashcards'));
@@ -768,7 +794,7 @@ function renderS(){
   h+=`<div class="gut"><div class="stage" style="--c:${g.color}"><div class="qcard"><div class="qtop"><span>Sequence · ${esc(g.p.name)}</span><span>${esc(g.label==='Start'?'Opening steps':g.label)}</span></div><div class="qbody"><div class="qq">Tap the treatments in protocol order.</div><div class="qhint">B = BLS · A = AEMT · P = Paramedic</div>
   <div class="seqlist">${g.order.map(i=>{const s=g.steps[i],done=i<g.next;return `<button class="seqitem ${done?'done':''}" data-s="${i}" ${done?'disabled':''}><span class="n">${done?i+1:''}</span><span class="lv ${s.lvl}">${s.lvl}</span><span>${esc(s.t)}</span></button>`}).join('')}</div></div></div>
   <div class="pfoot">${g.next>=g.steps.length?'<button class="btn go" data-act="seqdone">Finish</button>':''}</div></div></div>`;
-  openPlay(h);
+  openPlay(h,g);
 }
 
 /* scenarios */
@@ -786,7 +812,7 @@ function renderC(){
   <div class="opts">${st.o.map((o,i)=>{let cls='';if(g.answered){const isC=st.c.includes(i),isS=g.sel.has(i);cls=isC&&isS?'right':isS?'wrong':isC?'right miss':''}else if(g.sel.has(i))cls='sel';return `<button class="opt ${cls}" data-o="${i}" ${g.answered?'disabled':''}><span class="k">${st.m?(g.answered&&st.c.includes(i)?'✓':''):'ABCDEF'[i]}</span><span>${esc(o)}</span></button>`}).join('')}</div>
   ${g.answered?`<div class="fb ${g.lastOk?'good':'badf'}"><b>${g.lastOk?'Good call.':'Not quite.'}</b>${esc(st.x)}<span class="src">${st.web?'StatPearls / FDA label · not CFD':st.gen?'General EMS practice · not CFD':'CFD protocols'}${st.p&&!st.web&&!st.gen?' · book p. '+st.p:''}</span></div>${st.extra?`<div class="xinfo"><div class="xh"><b>Extra info</b><span>${esc(st.extra.src)} · not graded</span></div><p>${esc(st.extra.t)}</p></div>`:''}`:''}</div></div>
   <div class="pfoot">${g.answered?`<button class="btn go" data-act="cnext">${g.i+1<c.steps.length?'Next decision':'Hand off at the ED'}</button>`:st.m?`<button class="btn go" data-act="ccheck" ${g.sel.size?'':'disabled style="opacity:.5"'}>Commit</button>`:''}</div></div></div>`;
-  openPlay(h);
+  openPlay(h,st);
 }
 function answerC(ev){
   const g=G,st=g.c.steps[g.i];const ok=st.c.length===g.sel.size&&st.c.every(i=>g.sel.has(i));
@@ -826,7 +852,7 @@ function endRapid(){
 $('#play').addEventListener('click',e=>{
   const t=e.target.closest('[data-act],[data-o],[data-s],[data-r],[data-ai],[data-mj],[data-tf],[data-ri],[data-pl],[data-un],[data-oa],[data-om],[data-cm],[data-dc],[data-ca]');if(!t||!G)return;
   const act=t.dataset.act;
-  if(act==='quit'){if(G.timer)clearInterval(G.timer);if(G.stop)G.stop();closePlay();return}
+  if(act==='quit'){quitPlay();return}
   if(act==='again'){const a=G.again;ASKED=[];if(a)a();return}
   if(studyPlayClick(e,t))return;
   if(G.onClick){G.onClick(e,t);return}
@@ -928,7 +954,7 @@ const lStage=id=>(S.learn&&S.learn[id])||0;
 const bucketOf=id=>{const s=lStage(id);return s>=3?'done':s===2?'almost':s===1?'learn':'new'};
 const BC=Object.fromEntries(BUCKETS.map(b=>[b[0],b[2]]));
 function setLearn(id,v){S.learn=S.learn||{};S.learn[id]=v}
-function learnPct(cards){return cards.length?Math.round(cards.reduce((a,c)=>a+[0,.15,.6,1][Math.min(lStage(c.id),3)],0)/cards.length*100):0}
+const learnPct=cards=>Math.round(mastery(cards)*100);
 function bucketCounts(cards){const o={new:0,learn:0,almost:0,done:0};cards.forEach(c=>o[bucketOf(c.id)]++);return o}
 const lOpt=()=>Object.assign({written:true,size:7},S.learnOpt||{});
 
@@ -944,22 +970,104 @@ function studySet(key){
 }
 const shortCards=cs=>cs.filter(c=>c.a&&c.a.length<=70&&c.q.length<=140);
 
-/* ----- written answer grading ----- */
-const WSTOP=new Set('the a an of to in on for and or with by at as is are be if per from than then that this any all each its into via'.split(' '));
+/* ----- written answer grading -----
+   Spelling is forgiving. These are not: numbers, units, "not", left/right, before/after, greater/less, and routes.
+   A card's own wrong answers (`w`) are used too: typing something closer to a wrong answer than to the right one is wrong. */
+const WSTOP=new Set('the a an of to in on for and or with by at as is are be if per from than then that this any all each its into via it was were do does should you give given'.split(' '));
 const normW=s=>s.toLowerCase().replace(/[≥]/g,' >= ').replace(/[≤]/g,' <= ').replace(/μ/g,'mc').replace(/&/g,' and ').replace(/[^a-z0-9.%/<>=+ ]+/g,' ').replace(/\s+/g,' ').trim();
-const nums=s=>(s.match(/\d+(?:\.\d+)?/g)||[]);
 function lev(a,b){if(a===b)return 0;const m=a.length,n=b.length;if(!m||!n)return m||n;let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
-function gradeW(input,ans){
-  const a=normW(ans),u=normW(input);if(!u)return false;
-  if(u===a||u.includes(a))return true;
-  if(a.length<=24&&lev(u,a)<=Math.max(1,Math.floor(a.length*.15)))return true;
-  const an=nums(a),un=nums(u);if(an.length&&!an.every(n=>un.includes(n)))return false;
-  const aw=[...new Set(a.split(' ').filter(w=>w.length>=3&&!WSTOP.has(w)&&!/^\d/.test(w)))];
-  if(!aw.length)return an.length>0;
-  const uw=u.split(' ');
-  const hit=aw.filter(w=>uw.some(x=>x===w||(w.length>=5&&x.length>=4&&(lev(x,w)<=1||w.startsWith(x)||x.startsWith(w))))).length;
-  const need=aw.length<=2?aw.length:Math.ceil(aw.length*.6);
-  return hit>=need;
+const WNUM={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,fifteen:15,twenty:20,thirty:30,sixty:60,zero:0};
+const WUNIT=[[/^(mcg|micrograms?|ug)$/,'mcg'],[/^(mgs?|milligrams?)$/,'mg'],[/^(g|gm|gms|grams?)$/,'g'],[/^(kgs?|kilos?|kilograms?)$/,'kg'],[/^(mls?|ccs?|milliliters?)$/,'ml'],[/^(l|liters?|litres?)$/,'l'],[/^(meqs?|milliequivalents?)$/,'meq'],[/^(j|joules?)$/,'j'],[/^(mmhg|mm\.?hg)$/,'mmhg'],[/^(cmh2o)$/,'cmh2o'],[/^(dl)$/,'dl'],[/^(mins?|minutes?)$/,'min'],[/^(secs?|seconds?|s)$/,'sec'],[/^(hrs?|hours?|h)$/,'hr'],[/^(days?)$/,'day'],[/^(weeks?|wks?)$/,'week'],[/^(months?|mos?)$/,'month'],[/^(years?|yrs?|yoa?|yo)$/,'year'],[/^(bpm|beats?)$/,'bpm'],[/^(breaths?)$/,'breath'],[/^(gtts?|drops?)$/,'gtt'],[/^(cm|centimeters?)$/,'cm'],[/^(mm|millimeters?)$/,'mm'],[/^(in|inch|inches)$/,'inch'],[/^(ft|feet|foot)$/,'ft'],[/^(lbs?|pounds?)$/,'lb'],[/^(fr|french)$/,'fr'],[/^(ga|gauge|g\.)$/,'ga'],[/^(ma|milliamps?)$/,'ma'],[/^(units?)$/,'unit'],[/^(%|percent)$/,'%'],[/^(f|fahrenheit)$/,'f'],[/^(c|celsius)$/,'c'],[/^(mph)$/,'mph']];
+const wUnit=t=>{const u=WUNIT.find(([r])=>r.test(t));return u?u[1]:null};
+const WSOFT=new Set(['mmhg','mg/dl','bpm','breath','%','f','c','cmh2o','bpm/min','breath/min','/min']);  // the number alone is clear without these
+const WPAIR=[['left','right'],['before','after'],['above','below'],['upper','lower'],['proximal','distal'],['anterior','posterior'],['medial','lateral'],['adult','pediatric'],['increase','decrease'],['increased','decreased'],['increases','decreases'],['high','low'],['higher','lower'],['slow','rapid'],['slowly','rapidly'],['inhale','exhale'],['systolic','diastolic'],['stable','unstable'],['with','without'],['first','second','third'],['dilated','constricted'],['same','opposite'],['minimum','maximum'],['start','stop'],['yes','no'],['toward','away'],['i','ii','iii'],['inferior','superior'],['clockwise','counterclockwise'],['male','female'],['open','closed'],['warm','cool'],['adduct','abduct'],['basic','failed']];
+const WNEG=new Set(['not','no','never','without','avoid','none','cannot','nor','neither','contraindicated','withhold']);
+const WROUTE=new Set(['iv','io','im','po','sq','neb','odt','pr','sl','r_in']);
+const WALIAS={peds:'pediatric',ped:'pediatric',child:'pediatric',paediatric:'pediatric','2nd':'second','3rd':'third','1st':'first',d10w:'d10',d50w:'d50',d5w:'d5',intranasal:'r_in',intravenous:'iv',intramuscular:'im',intraosseous:'io',orally:'po',subq:'sq',subcutaneous:'sq',nebulized:'neb',nebulizer:'neb',nebulizers:'neb',fast:'rapid',quickly:'rapidly',max:'maximum',min_:'minimum',lt:'left',rt:'right',epi:'epinephrine',bicarb:'bicarbonate',max_:'maximum'};
+/* text -> {t: word tokens, n: [{v: number, u: unit, c: comparison}]} */
+function parseW(s,question){
+  s=String(s).replace(/(^|[\s\/])IN(?=$|[\s\/,;.)])/g,'$1r_in');
+  s=s.toLowerCase().replace(/[’‘]/g,"'").replace(/[μµ]g?/g,m=>m.length>1?'mcg':'mc').replace(/(\d),(?=\d{3}\b)/g,'$1').replace(/\b(io|iv|im|po)\s*\/\s*in\b/g,'$1/r_in').replace(/\bin\s*\/\s*(io|iv|im|po)\b/g,'r_in/$1');
+  if(!question)s=s.replace(/([a-z0-9])\s+in\s*$/,'$1 r_in');
+  s=s.replace(/\bw\/o\b/g,' without ').replace(/\bw\/(?=[\s\d])/g,' with ').replace(/\b(\w+)n't\b/g,(m,x)=>(x==='ca'?'can':x)+' not').replace(/\bdont\b/g,'do not').replace(/\bcan not\b/g,'cannot');
+  s=s.replace(/\bmm\s*hg\b/g,'mmhg').replace(/\bcm\s*(of\s*)?h2o\b/g,'cmh2o').replace(/\bper\b/g,'/').replace(/°/g,' ').replace(/↑/g,' increased ').replace(/↓/g,' decreased ').replace(/\bdegrees?\s*(?=[fc]\b)/g,'').replace(/\by\/o\b/g,'yo').replace(/\b(beats|breaths|bpm)\s*\/\s*min(ute)?s?\b/g,(m,x)=>x[2]==='e'?'breaths':'bpm').replace(/\bminimum\b/g,'min_').replace(/\bmax\.?\b/g,'maximum').replace(/\/\s*dose\b/g,'');
+  const C=(r,c)=>{s=s.replace(r,' '+c+' ')};
+  C(/>\s*=|≥|\b(?:greater|more|higher) than or equal(?: to)?|\bat least\b|\bno less than\b|\bnot less than\b/g,'§ge');
+  C(/<\s*=|≤|\b(?:less|lower|fewer) than or equal(?: to)?|\bat most\b|\bno more than\b|\bnot more than\b|\bup to(?= *\d)/g,'§le');
+  s=s.replace(/([\d.]+)\s*([a-z%\/]*(?:\s*\/\s*[a-z]+)*)\s*(?:or|and)\s+(more|greater|higher|above|older|over|up|less|lower|below|younger|under|fewer)\b(?!\s*(?:than|often|frequent))/g,(m,n,u,w)=>(/less|lower|below|younger|under|fewer/.test(w)?' §le ':' §ge ')+n+' '+u+' ');
+  s=s.replace(/([\d.]+)\s*\+(?=\s|$)/g,' §ge $1 ');
+  s=s.replace(/\bover\s+(?=(?:a |at |§ge |min_ (?:of )?|about )*[\d.]+(?:\s*(?:-|–|to)\s*[\d.]+)?\s*(?:s|secs?|seconds?|mins?|minutes?|hrs?|hours?)\b)/g,' §du ');
+  C(/>|\b(?:greater|more|higher|older|longer|larger) than\b|\b(?:over|above|exceeds|exceeding)(?=\s*(?:age\s*)?\d)/g,'§gt');
+  C(/<|\b(?:less|lower|fewer|younger|shorter|smaller) than\b|\b(?:under|below)(?=\s*(?:age\s*)?\d)/g,'§lt');
+  if(question)s=s.replace(/\b(over|above|more|greater|higher|exceed)\b/g,' §gt $1 ').replace(/\b(under|below|less|lower)\b/g,' §lt $1 ');
+  s=s.replace(/(\d)\s*:\s*(\d)/g,'$1:$2').replace(/(\d)(?:st|nd|rd|th)\b/g,(m,d)=>m[0]==='1'?'first':m[0]==='2'?'second':m[0]==='3'?'third':m).replace(/(^|[^a-z_\d.])((?:\d+:)?\d*\.?\d+)\s*-?\s*(?=[a-z%])/g,'$1$2 ');
+  const raw=s.match(/§\w+|r_in|min_|\d+:\d+|(?<![a-z\d.])\d*\.?\d+(?![a-z\d])|\/|[a-z][a-z0-9']*|%|[-–+×=()]/g)||[];
+  const t=[],n=[],all=[];let c=null;
+  for(let i=0;i<raw.length;i++){let x=raw[i];
+    if(x[0]==='§'){c=x.slice(1);continue}
+    if(WNUM[x]!==undefined)x=String(WNUM[x]);
+    if(/^[\d.]/.test(x)&&x!=='.'){
+      const o={v:x.includes(':')?x:String(+x),u:'',c};c=null;let j=i+1,u=[];
+      if(raw[j]!==undefined&&wUnit(raw[j])&&!(raw[j]==='in'&&raw[j+1]&&/^[a-z]/.test(raw[j+1]))){u.push(wUnit(raw[j]));j++}
+      while(raw[j]==='/'&&raw[j+1]&&(wUnit(raw[j+1]))){u.push(wUnit(raw[j+1]));j+=2}
+      if(u.length){const only=raw[i+1]==='/';o.u=(only?'/':'')+u.join('/');i=j-1}
+      o.j=raw[i+1];n.push(o);all.push(o.v+(o.u?'~'+o.u:''));continue}
+    if(/^[-–+×=()\/%]$/.test(x))continue;
+    x=x.replace(/'s$|'/g,'');x=WALIAS[x]||x;if(!x)continue;
+    t.push(x);all.push(x);
+  }
+  /* "5 to 10 mg": the first number has the same unit, and the second the same comparison */
+  for(let i=n.length-2;i>=0;i--)if(!n[i].u&&/^(-|–|to|or)$/.test(n[i].j||''))n[i].u=n[i+1].u;
+  return {t,n,all};
+}
+const WANTI=(a,b)=>['a','un','non','in','dis','ir','im'].some(p=>p+a===b||p+b===a)||WPAIR.some(g=>g.includes(a)&&g.includes(b));
+function likeW(x,w){
+  if(x===w)return true;if(/\d/.test(x+w)||x.length<4||w.length<4||WANTI(x,w))return false;
+  if(x+'s'===w||w+'s'===x)return true;if(w.length<5)return false;
+  if(w.startsWith(x)||(x.startsWith(w)&&x.length-w.length<=3))return true;
+  const d=lev(x,w);return d<=1||(d<=2&&w.length>=8&&x.slice(0,4)===w.slice(0,4));
+}
+const sameNum=(a,b,q)=>{if(a.v!==b.v)return false;
+  const ua=a.u.replace(/^bpm.*|^\/min$/,'bpm'),ub=b.u.replace(/^bpm.*|^\/min$/,'bpm');
+  if(ua!==ub&&!(!b.u&&(WSOFT.has(ua)||(a.u&&q.n.some(x=>x.u===a.u)||q.t.some(x=>wUnit(x)===a.u)))))return false;
+  if(a.c===b.c||(a.c==='du'&&(!b.c||b.c==='gt'))||(b.c==='du'&&(!a.c||a.c==='gt')))return true;
+  return q.cs.has(a.c||b.c)&&(!a.c||!b.c)};
+const flat=s=>s.toLowerCase().replace(/\s+/g,'');
+const lcsW=(a,b)=>{let p=new Array(b.length+1).fill(0);for(const x of a){const c=[0];for(let j=1;j<=b.length;j++)c[j]=x===b[j-1]?p[j-1]+1:Math.max(p[j],c[j-1]);p=c}return p[b.length]};
+const minusW=(a,b)=>{const r=b.slice();return a.filter(x=>{const i=r.indexOf(x);if(i<0)return true;r.splice(i,1);return false})};
+function gradeW(input,card){
+  const ans=card.a,raw=normW(input);if(!raw)return false;
+  if(raw===normW(ans)&&String(input).trim().toLowerCase()===ans.trim().toLowerCase())return true;
+  if((card.w||[]).some(w=>flat(input)===flat(String(w))))return false;
+  const has=(p,x)=>p.t.includes(x),Q=parseW(card.q||'',1);Q.cs=new Set((String(card.q||'').match(/./)?(' '+card.q.toLowerCase()+' ').match(/≥|≤|>|<|at least|above|over|greater|more|below|under|less/g)||[]:[]).flatMap(x=>/≥|at least/.test(x)?['ge']:/≤/.test(x)?['le']:/>|above|over|greater|more/.test(x)?['gt','ge']:['lt','le']));
+  /* an aside in brackets is optional, unless it holds a number */
+  const core=ans.replace(/\s*\(([^()\d]*)\)/g,'').trim();
+  const A=parseW(ans),R=/[a-z0-9]/i.test(core)?parseW(core):A,U=parseW(input),N=parseW(card.n||'');
+  if(U.all.join(' ')===A.all.join(' ')&&U.n.every((x,i)=>x.c===A.n[i].c))return true;
+  /* numbers: every one in the answer, in order, and none that came from nowhere */
+  let k=0;for(const x of R.n){while(k<U.n.length&&!sameNum(x,U.n[k],Q))k++;if(k++>=U.n.length)return false}
+  if(!U.n.every(y=>A.n.some(x=>sameNum(x,y,Q))||[...Q.n,...N.n].some(x=>x.v===y.v&&x.u===y.u&&(x.c||null)===(y.c||null))))return false;
+  /* words that flip the meaning */
+  U.t=U.t.map(x=>has(A,x)?x:A.t.find(w=>likeW(x,w))||x);   // spelling mistakes in those words are still fine
+  const neg=p=>p.t.filter(x=>WNEG.has(x)).length>0;
+  if(neg(U)!==neg(R)&&neg(U)!==neg(A))return false;
+  for(const g of WPAIR)for(const x of g){if(has(R,x)&&!has(U,x)&&!has(Q,x)&&!['with','without','i','high','low','first','no','yes','start','stop'].includes(x))return false;if(has(U,x)&&!has(A,x)&&g.some(y=>y!==x&&has(A,y)))return false}
+  if(U.t.some(x=>WROUTE.has(x)&&!has(A,x)&&!has(N,x)&&!has(Q,x))&&A.t.some(x=>WROUTE.has(x)))return false;
+  if(U.t.some(x=>/^[a-z]+\d+$/.test(x)&&!has(A,x)&&A.t.some(y=>/\d$/.test(y)&&y.replace(/\d+$/,'')===x.replace(/\d+$/,''))))return false;   // D50 for D10
+  /* the words themselves */
+  const key=[...new Set(R.t.filter(w=>w.length>=3&&!WSTOP.has(w)&&!WNEG.has(w)&&!wUnit(w)))],hits=(list,p)=>list.filter(w=>p.t.some(x=>likeW(x,w))).length;
+  if(!key.length){if(!R.n.length&&!R.t.every(w=>has(U,w)))return false}
+  else if(hits(key,U)<(key.length<=2?key.length:Math.ceil(key.length*.6)))return false;
+  /* closer to one of the card's wrong answers? */
+  for(const w of card.w||[]){if(typeof w!=='string'||w===ans)continue;const W=parseW(w);
+    if(U.all.join(' ')===W.all.join(' ')&&U.all.join(' ')!==A.all.join(' '))return false;
+    const f=l=>l.filter(x=>!WSTOP.has(x)),right=f(minusW(A.t,W.t)),wrong=f(minusW(W.t,A.t));
+    const s=l=>l.length?l.filter(x=>U.t.some(y=>likeW(y,x))).length/l.length:0,sr=s(right),sw=s(wrong);
+    if(sw>sr)return false;
+    if(right.length&&wrong.length&&!sr&&!minusW(A.n.map(x=>x.v+x.u),W.n.map(x=>x.v+x.u)).length)return false;
+    if(!right.length&&!wrong.length&&lcsW(U.all,W.all)>lcsW(U.all,A.all))return false;
+  }
+  return true;
 }
 
 /* ----- single-answer MC for Learn / Test ----- */
@@ -983,7 +1091,7 @@ function newLearnRound(review){
   const g=G,o=lOpt();const cs=g.set.cards;
   let pick_;
   const open=cs.filter(c=>lStage(c.id)<3);
-  if(!open.length&&!review){return learnAllDone()}
+  if(!open.length&&!review){return learnAllDone(false)}
   if(review){pick_=shuffle(cs).slice(0,o.size)}
   else{
     const pr=c=>{const s=lStage(c.id);return s===1?0:s===2?1:2};
@@ -1024,9 +1132,9 @@ function renderLearn(){
     if(cur.kind==='w'&&!cur.ok&&!cur.idk)h+=`<button class="linkbtn" data-act="lover">Override: I was right</button>`;
   }
   h+=`</div></div><div class="pfoot">${g.state==='fb'?`<button class="btn go" data-act="lnext">Continue</button>`:cur.kind==='w'?`<button class="btn go" data-act="lcheck">Check answer</button>`:''}</div></div></div>`;
-  openPlay(h);
+  openPlay(h,cur);
   const inp=document.getElementById('lw');
-  if(inp){inp.focus({preventScroll:true});inp.addEventListener('input',()=>{cur.input=inp.value});inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();learnAnswer(gradeW(inp.value,c.a),e)}})}
+  if(inp){inp.focus({preventScroll:true});inp.addEventListener('input',()=>{cur.input=inp.value});inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();learnAnswer(gradeW(inp.value,c),e)}})}
 }
 function learnAnswer(ok,ev,idk){
   const g=G,cur=g.cur,c=cur.it.c;if(g.state!=='ask')return;
@@ -1057,15 +1165,15 @@ function learnOverride(ev){
 function learnRoundEnd(){
   const g=G,cs=g.set.cards,b=bucketCounts(cs),col=g.set.color;
   const all=!cs.some(c=>lStage(c.id)<3);
-  if(all&&!g.review)return learnAllDone();
+  if(all&&!g.review)return learnAllDone(true);
   openPlay(head(1,col)+`<div class="gut"><div class="stage res" style="--c:${col}"><div class="big">${learnPct(cs)}%</div><h2>Round ${g.round} done${g.review?' (review)':''}</h2><p class="note">${g.right} correct this round · ${b.done}/${cs.length} cards mastered</p>
   <div class="rbars">${BUCKETS.map(([k,l,c])=>`<div style="--bc:${c}"><span>${l}</span><span class="tr"><i style="width:${b[k]/cs.length*100}%"></i></span><span>${b[k]}</span></div>`).join('')}</div>
   <div class="pfoot" style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button class="btn" data-act="quit">Done</button><button class="btn go" data-act="lround">Next round</button></div></div></div>`);
   g.state='end';
 }
-function learnAllDone(){
-  const g=G,col=g.set.color;confetti();addXP(25);
-  openPlay(head(1,col)+`<div class="gut"><div class="stage res" style="--c:${col}"><div class="big">100%</div><h2>Every card mastered!</h2><p class="note">${esc(g.set.title)} · ${g.set.cards.length} cards</p>
+function learnAllDone(won){   // the +25 is for finishing the set, not for opening a finished one
+  const g=G,col=g.set.color;if(won){confetti();addXP(25)}
+  openPlay(head(1,col)+`<div class="gut"><div class="stage res" style="--c:${col}"><div class="big">100%</div><h2>Every card mastered!</h2><p class="note">${esc(g.set.title)} · ${g.set.cards.length} cards${won?' · +25 XP':''}</p>
   <div class="pfoot" style="display:grid;gap:10px"><button class="btn go" data-act="lreview">Keep reviewing (written)</button><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button class="btn" data-act="quit">Done</button><button class="btn" data-act="lreset">Restart Learn</button></div></div></div></div>`);
   g.state='end';
 }
@@ -1081,7 +1189,7 @@ function learnClick(e,t){
   const a=t.dataset.act,g=G;
   if(a==='lo'&&g.state==='ask'){const i=+t.dataset.i;g.cur.sel=i;learnAnswer(i===g.cur.mc.c,e);return}
   if(a==='lidk'){learnAnswer(false,e,true);return}
-  if(a==='lcheck'){const v=(document.getElementById('lw')||{}).value||'';g.cur.input=v;if(!v.trim()){learnAnswer(false,e,true);return}learnAnswer(gradeW(v,g.cur.it.c.a),e);return}
+  if(a==='lcheck'){const v=(document.getElementById('lw')||{}).value||'';g.cur.input=v;if(!v.trim()){learnAnswer(false,e,true);return}learnAnswer(gradeW(v,g.cur.it.c),e);return}
   if(a==='lover'){learnOverride(e);return}
   if(a==='lnext'){g.qi++;nextLearn();return}
   if(a==='lround'){g.round++;newLearnRound(false);return}
@@ -1120,22 +1228,27 @@ function buildTest(){
   const pool=g.set.pool.concat(g.set.cards);
   const cards=shuffle(g.set.cards).sort((a,b)=>boxOf(a.id)-boxOf(b.id)+(Math.random()-.5)*2).slice(0,c.n);
   g.qs=cards.map((card,i)=>{let k=kinds[i%kinds.length];if(k==='w'&&card.a.length>90&&kinds.length>1)k=kinds.find(x=>x!=='w');
-    if(k==='mc'){const m=singleMC(card,pool);return {k,card,o:m.o,c:m.c,sel:-1}}
-    if(k==='tf'){const t=tfQ(card,pool);return {k,card,shown:t.shown,truth:t.truth,sel:null}}
+    if(k==='mc')return {k,card,sel:-1};
+    if(k==='tf')return {k,card,sel:null};
     return {k,card,input:'',ov:false}});
-  g.qs=shuffle(g.qs);g.state='take';renderTest();
+  g.pool=pool;g.qs=shuffle(g.qs);g.state='take';g.pg=0;renderTest();
 }
-function testScore(q){if(q.k==='mc')return q.sel===q.c;if(q.k==='tf')return q.sel===q.truth;return q.ov||gradeW(q.input,q.card.a)}
+/* answer choices are made when a question first shows up, so a test of 1,900 cards opens right away */
+function fillTQ(q){if(q.k==='mc'&&!q.o){const m=singleMC(q.card,G.pool);q.o=m.o;q.c=m.c}else if(q.k==='tf'&&q.shown===undefined){const t=tfQ(q.card,G.pool);q.shown=t.shown;q.truth=t.truth}}
+function testScore(q){if(q.k==='mc')return q.sel===q.c;if(q.k==='tf')return q.sel===q.truth;return q.ov||gradeW(q.input,q.card)}
+const TPAGE=25;   // questions on screen at once, so a big test opens fast
 function renderTest(){
   const g=G,col=g.set.color,done=g.state==='done';
+  const list=g.qs.map((q,i)=>i).filter(i=>!done||!g.missOnly||!testScore(g.qs[i])),pages=Math.max(1,Math.ceil(list.length/TPAGE));g.pg=Math.min(g.pg||0,pages-1);
+  const pager=pages>1?`<div style="display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;margin-top:12px"><button class="btn" data-act="tpg" data-v="${g.pg-1}" ${g.pg?'':'disabled style="opacity:.4"'}>Back</button><b>Page ${g.pg+1} of ${pages}</b><button class="btn" data-act="tpg" data-v="${g.pg+1}" ${g.pg<pages-1?'':'disabled style="opacity:.4"'}>Next</button></div>`:'';
   const answered=g.qs.filter(q=>q.k==='w'?q.input.trim():q.k==='mc'?q.sel>=0:q.sel!==null).length;
   let right=0;if(done)right=g.qs.filter(testScore).length;
   const pct=done?Math.round(right/g.qs.length*100):0;
   let h=head(done?1:answered/g.qs.length,col,`<div class="combo">${done?pct+'%':answered+'/'+g.qs.length}</div>`);
   h+=`<div class="gut"><div class="stage" style="--c:${col}">`;
-  if(done)h+=`<div class="res" style="text-align:center;padding-top:6px"><div class="big">${pct}%</div><h2>${right} of ${g.qs.length} correct</h2><p class="note">${pct>=90?'Ready for the street.':pct>=70?'Solid. Clean up the misses below.':'Keep at it. Run Learn on this set, then retest.'}</p></div>`;
-  else h+=`<div class="qq" style="margin-top:6px">${esc(g.set.title)} · test</div><p class="qhint">${g.qs.length} questions · scroll to answer, then submit at the bottom</p>`;
-  g.qs.forEach((q,i)=>{
+  if(done)h+=`<div class="res" style="text-align:center;padding-top:6px"><div class="big">${pct}%</div><h2>${right} of ${g.qs.length} correct</h2><p class="note">${pct>=90?'Ready for the street.':pct>=70?'Solid. Clean up the misses below.':'Keep at it. Run Learn on this set, then retest.'}</p>${g.qs.length>TPAGE&&right<g.qs.length?`<button class="btn" data-act="tmiss">${g.missOnly?'Show all questions':'Show only the '+(g.qs.length-right)+' you missed'}</button>`:''}</div>`;
+  else h+=`<div class="qq" style="margin-top:6px">${esc(g.set.title)} · test</div><p class="qhint">${g.qs.length} questions${pages>1?' on '+pages+' pages':''} · scroll to answer, then submit at the bottom</p>`;
+  list.slice(g.pg*TPAGE,(g.pg+1)*TPAGE).forEach(i=>{const q=g.qs[i];fillTQ(q);
     const ok=done?testScore(q):null;
     h+=`<div class="tq ${done?(ok?'ok':'no'):''}" id="tq${i}"><span class="tn">${i+1} OF ${g.qs.length} · ${q.k==='mc'?'MULTIPLE CHOICE':q.k==='tf'?'TRUE / FALSE':'WRITTEN'}</span><div class="qq">${esc(q.card.q)}</div>`;
     if(q.k==='mc')h+=`<div class="opts">${q.o.map((o,j)=>{let cls='';if(done)cls=j===q.c?'right':j===q.sel?'wrong':'';else if(q.sel===j)cls='sel';return `<button class="opt ${cls}" data-act="to" data-q="${i}" data-i="${j}" ${done?'disabled':''}><span class="k">${'ABCD'[j]}</span><span>${esc(o)}</span></button>`}).join('')}</div>`;
@@ -1144,7 +1257,7 @@ function renderTest(){
     if(done&&(!ok||q.k!=='mc'))h+=`<div class="key">Answer: <b>${esc(q.card.a)}</b>${q.card.n?`<br><span class="note">${esc(q.card.n)}</span>`:''}</div>`+exHTML(q.card);
     h+=`</div>`;
   });
-  h+=`<div class="pfoot">${done?`<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button class="btn" data-act="quit">Done</button><button class="btn go" data-act="tnew">New test</button></div>`:`<button class="btn go" data-act="tsub">Submit test${answered<g.qs.length?` (${g.qs.length-answered} unanswered)`:''}</button>`}</div></div></div>`;
+  h+=pager+`<div class="pfoot">${done?`<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button class="btn" data-act="quit">Done</button><button class="btn go" data-act="tnew">New test</button></div>`:`<button class="btn go" data-act="tsub">Submit test${answered<g.qs.length?` (${g.qs.length-answered} unanswered)`:''}</button>`}</div></div></div>`;
   const sc=$('#play').scrollTop;openPlay(h);$('#play').scrollTop=sc;
   document.querySelectorAll('#play [data-w]').forEach(inp=>inp.addEventListener('input',()=>{g.qs[+inp.dataset.w].input=inp.value;const sub=document.querySelector('[data-act=tsub]');const left=g.qs.filter(q=>q.k==='w'?!q.input.trim():q.k==='mc'?q.sel<0:q.sel===null).length;if(sub)sub.textContent='Submit test'+(left?` (${left} unanswered)`:'');const cmb=document.querySelector('#play .combo');if(cmb)cmb.textContent=(g.qs.length-left)+'/'+g.qs.length}));
 }
@@ -1154,13 +1267,14 @@ function submitTest(ev){
   const pct=Math.round(right/g.qs.length*100);
   S.tbest=S.tbest||{};if(S.tbest[g.set.key]==null||pct>S.tbest[g.set.key])S.tbest[g.set.key]=pct;
   addXP(right*6+(pct===100?30:0),ev);if(pct===100)confetti();if(pct>=70)good();else bad();
-  save();$('#play').scrollTop=0;renderTest();$('#play').scrollTop=0;
+  save();g.pg=0;g.missOnly=false;$('#play').scrollTop=0;renderTest();$('#play').scrollTop=0;
 }
 function testClick(e,t){
   const a=t.dataset.act,g=G;
   if(a==='tn'){g.cfg.n=+t.dataset.v;renderTestSetup();return}
   if(a==='tt'){g.cfg[t.dataset.k]=!g.cfg[t.dataset.k];renderTestSetup();return}
   if(a==='tgo'){if(g.cfg.mc||g.cfg.tf||g.cfg.w)buildTest();return}
+  if(a==='tpg'||a==='tmiss'){if(a==='tpg')g.pg=+t.dataset.v;else{g.missOnly=!g.missOnly;g.pg=0}renderTest();$('#play').scrollTop=0;return}
   if(g.state==='take'){
     if(a==='to'){g.qs[+t.dataset.q].sel=+t.dataset.i;beep(520,.03);renderTest();return}
     if(a==='ttf'){g.qs[+t.dataset.q].sel=t.dataset.v==='1';beep(520,.03);renderTest();return}
@@ -1192,9 +1306,11 @@ function modesHTML(key,o={}){
   if(o.extra)h+=o.extra;
   return h+'</div>';
 }
-function masteryHTML(cards){
+/* drug quizzes are saved per drug, not per card, so a drug counts whichever is higher */
+const drugPct=d=>Math.max(mastery([{id:'drug:'+d.id}]),mastery(drugCards(d)));
+function masteryHTML(cards,m=mastery(cards)){
   const b=bucketCounts(cards),n=cards.length||1;
-  return `<span class="mpill">${learnPct(cards)}% Mastery</span><div class="mbars">${BUCKETS.slice(1).reverse().map(([k,,c])=>b[k]?`<i style="width:${b[k]/n*100}%;background:${c}"></i>`:'').join('')}</div>`;
+  return `<span class="mpill">${Math.round(m*100)}% Mastery</span><div class="mbars">${BUCKETS.slice(1).reverse().map(([k,,c])=>b[k]?`<i style="width:${b[k]/n*100}%;background:${c}"></i>`:'').join('')}</div>`;
 }
 function termsHTML(cards){
   const b=bucketCounts(cards);
@@ -1247,6 +1363,7 @@ function vHome(){
    </div></section>
    ${heatHTML()}
    ${weakHTML()}
+   <h2 class="sec">Page games <small>Every protocol in one list</small></h2><div class="modes" style="margin-top:0"><button class="mode" data-mode="order" style="--c:#b980ff"><span class="mi">${svg('list')}</span><span><b>Treatment Order</b><small>Pick any protocol, search, or play Hard mode</small></span><span></span></button><a class="mode" href="Fill/index.html?back=%23home" style="--c:#ffd23f;text-decoration:none;color:inherit"><span class="mi">${svg('page')}</span><span><b>Fill in the page</b><small>Pick any chart, treatment page, policy or procedure</small></span><span></span></a></div>
    ${recent.length>1?`<h2 class="sec">Jump back in</h2><div class="plist">${recent.slice(1).map(protoRow).join('')}</div>`:''}
    <div style="display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin:34px 0 14px"><h2 class="sec" style="margin:0">Protocol book <small>Same order as the book</small></h2>${ageSwitch()}</div><div class="tiles">${secTilesHTML()}</div>`;
 }
@@ -1277,7 +1394,7 @@ function vSection(id){
    </div></div>
    ${id==='card'?rhythmHTML():''}
    ${groups.map(([l,list])=>`${groups.length>1?`<h2 class="sec">${l}</h2>`:''}<div class="plist" style="margin-top:${groups.length>1?0:16}px">${list.map(protoRow).join('')}</div>`).join('')}${book}
-   ${allCards.length?`<h2 class="sec">Study the whole section <small>${allCards.length} cards${hasAges&&ageG!=='all'?' · '+(ageG==='P'?'peds':'adult')+' only':''}</small></h2>${masteryHTML(allCards).replace('<div class="mbars"','<div class="mbars" style="margin-top:10px"')}${modesHTML('s:'+id,{extra:ps.some(p=>p.flow)?`<button class="mode" data-sord="${id}" style="--c:#b980ff"><span class="mi">${svg('list')}</span><span><b>Treatment Order</b><small>5 random ${id==='proc'?'procedures':'protocols'} from this section</small></span><span class="mr">${ps.filter(p=>p.flow).length}</span></button>`:''})}`:''}
+   ${allCards.length?`<h2 class="sec">Study the whole section <small>${allCards.length} cards${hasAges&&ageG!=='all'?' · '+(ageG==='P'?'peds':'adult')+' only':''}</small></h2>${masteryHTML(allCards).replace('<div class="mbars"','<div class="mbars" style="margin-top:10px"')}${modesHTML('s:'+id,{extra:ps.some(p=>p.flow)?`<button class="mode" data-sord="${id}" style="--c:#b980ff"><span class="mi">${svg('list')}</span><span><b>Treatment Order</b><small>Pick a ${id==='proc'?'procedure':'protocol'} or play 5 random, Standard or Hard</small></span><span class="mr">${ps.filter(p=>p.flow).length}</span></button>`:''})}`:''}
    ${secCalls.length?`<h2 class="sec">Calls <small>Branching patient calls from this section</small></h2><div class="calls">${secCalls.map(callCard).join('')}</div>`:''}`;
 }
 /* ----- procedures & policies a protocol uses ----- */
@@ -1321,7 +1438,7 @@ function vProto(id){
   let extra='';
   if(p.pg&&p.pg.length){let pb={};try{pb=JSON.parse(localStorage.getItem('pg.best')||'{}')}catch(e){}
     p.pg.forEach(([k,pgn])=>{extra+=`<a class="mode" href="Fill/index.html?p=${k}&back=${encodeURIComponent('#p/'+p.id)}" style="--c:#ffd23f;text-decoration:none;color:inherit"><span class="mi">${svg('list')}</span><span><b>Fill in the page${p.pg.length>1?' · p. '+pgn:''}</b><small>The real page with the answers blanked out. Put each one back where it goes.</small></span>${pb[k]!=null?`<span class="mr">Best ${pb[k]}%</span>`:'<span></span>'}</a>`})}
-  else if(p.flow)extra+=`<button class="mode" data-ps="${p.id}" style="--c:#b980ff"><span class="mi">${svg('list')}</span><span><b>Treatment Order</b><small>${p.flow.length} situation${p.flow.length>1?'s':''} in book order</small></span>${ob!=null?`<span class="mr">Best ${ob}%</span>`:'<span></span>'}</button>`;
+  if(p.flow)extra+=`<button class="mode" data-ps="${p.id}" style="--c:#b980ff"><span class="mi">${svg('list')}</span><span><b>Treatment Order</b><small>${p.flow.length} situation${p.flow.length>1?'s':''} in book order</small></span>${ob!=null?`<span class="mr">Best ${ob}%</span>`:'<span></span>'}</button>`;
   if(p.name.includes('Destination'))extra+=`<button class="mode" data-mode="chart" style="--c:#c0c6e0"><span class="mi">${svg('shield')}</span><span><b>Destination Chart</b><small>Fill in the hospital chart</small></span><span></span></button><button class="mode" data-mode="dest" style="--c:#b980ff"><span class="mi">${svg('siren')}</span><span><b>Destination Dash</b><small>Patient → first-choice hospital</small></span><span></span></button>`;
   if(calls.length)extra+=`<button class="mode" data-call="${pick(calls).id}" style="--c:var(--calls)"><span class="mi">${svg('siren')}</span><span><b>Run a call</b><small>${calls.length} branching call${calls.length>1?'s':''} use this protocol</small></span><span></span></button>`;
   return `<p><a href="#sec/${p.sec}">← ${esc(SEC[p.sec].name)}</a></p>
@@ -1407,7 +1524,7 @@ function vPharm(){
   <h2 class="sec">Drill by topic <small>All drugs${pharmCat!=='All'?' in '+esc(pharmCat):''}</small></h2>
   <div class="drills">${Object.entries(DRUGQ).map(([k,v])=>`<button class="drill" data-dq="${k}">${esc(v.name)}<small>${esc(v.sub)}</small></button>`).join('')}<button class="drill" data-dq="mix">Mixed<small>Everything, shuffled</small></button></div>
   <div class="chipsrow">${cats.map(c=>`<button class="fchip" data-cat="${esc(c)}" aria-pressed="${pharmCat===c}">${esc(c)}</button>`).join('')}</div>
-  <div class="drugs">${ds.map(d=>{const m=mastery([{id:'drug:'+d.id}]);return `<a class="drug" href="#drug/${d.id}" style="text-decoration:none;color:inherit"><b>${esc(d.name)}</b><small>${esc(d.brand)} · ${esc(d.cat)}</small><small>${d.doses.length} dose entries</small><div class="bar"><i style="width:${m*100}%"></i></div></a>`}).join('')}</div>`;
+  <div class="drugs">${ds.map(d=>{const m=drugPct(d);return `<a class="drug" href="#drug/${d.id}" style="text-decoration:none;color:inherit"><b>${esc(d.name)}</b><small>${esc(d.brand)} · ${esc(d.cat)}</small><small>${d.doses.length} dose entries</small><div class="bar"><i style="width:${m*100}%"></i></div></a>`}).join('')}</div>`;
 }
 function vDrug(id){
   const d=DRUGS.find(x=>x.id===id);if(!d)return vPharm();
@@ -1415,7 +1532,7 @@ function vDrug(id){
   const list=(a)=>a.length?'<ul>'+a.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>':'<p class="note">Not stated by source.</p>';
   return `<p><a href="#pharm">← Drug Formulary</a></p><div><div class="band" style="--c:var(--pharm)"><div><h1>${esc(d.name)}</h1><p>${esc(d.brand)} · ${esc(d.cat)}</p></div></div>
   </div>
-  <div style="margin-top:18px">${masteryHTML(drugCards(d))}</div><h2 class="sec">Study ${esc(d.name)}</h2>${modesHTML('d:'+d.id,{extra:`<button class="mode" data-dd="${d.id}" style="--c:var(--pharm)"><span class="mi">${svg('quiz')}</span><span><b>Full drug quiz</b><small>Class, mechanism, doses, contraindications</small></span><span></span></button>`})}
+  <div style="margin-top:18px">${masteryHTML(drugCards(d),drugPct(d))}</div><h2 class="sec">Study ${esc(d.name)}</h2>${modesHTML('d:'+d.id,{extra:`<button class="mode" data-dd="${d.id}" style="--c:var(--pharm)"><span class="mi">${svg('quiz')}</span><span><b>Full drug quiz</b><small>Class, mechanism, doses, contraindications</small></span><span></span></button>`})}
   <h2 class="sec">Drug profile</h2>
   <div class="prof">
    <div class="psec"><h3>Class <span class="badge">StatPearls / FDA</span></h3><p>${esc(d.cls)}</p></div>
@@ -1494,7 +1611,7 @@ $('#view').addEventListener('click',e=>{
   if(ds.cat){pharmCat=ds.cat;route();return}
   if(ds.call){startCall(CALLS.find(c=>c.id===ds.call));return}
   if(ds.st){studyStart(ds.st,ds.set);return}
-  if(ds.sord){const l=PROTOS.filter(p=>p.sec===ds.sord&&p.flow&&ageOK(p));if(window.PQX&&PQX.orderList)PQX.orderList(l);return}
+  if(ds.sord){if(window.PQX&&PQX.orderMenu)PQX.orderMenu(ds.sord,ageG);return}
   if(ds.tfl){termFilter=ds.tfl;const y=scrollY;route();scrollTo(0,y);return}
   if(ds.drill){const p=PROTOS.find(x=>x.id===ds.drill);if(p){const f=()=>sampleCards(p.cards,10).map(qForCard);startQuiz(p.name,'var(--'+p.sec+')',f)}return}
   if(ds.go)quick(ds.go,t);
@@ -1506,12 +1623,12 @@ function quick(k,t){
   if(k==='pharm'){location.hash='pharm';return}
   if(k==='rapid'){startRapid();return}
   if(k==='mute'){muted=!muted;try{localStorage.setItem('pq.mute',muted?'1':'0')}catch(e){}route();return}
-  if(k==='reset'){if(t.dataset.sure){S=blank();save();hud();route();toast('x','Progress reset')}else{t.dataset.sure=1;t.textContent='Tap again to confirm reset'}return}
+  if(k==='reset'){if(t.dataset.sure){S=blank();newAnswers();save();hud();route();toast('x','Progress reset')}else{t.dataset.sure=1;t.textContent='Tap again to confirm reset'}return}
 }
 function drugCards(d){
-  const c=[];const mk=(q,a,n,cid)=>c.push({id:'dc:'+d.id+':'+(cid||q.length+':'+q.slice(-12)),q,a,n}); // cid: set on a dose when two questions would get the same id
+  const c=[];const mk=(q,a,n,cid,v)=>c.push({id:'dc:'+d.id+':'+(cid||q.length+':'+q.slice(-12)),q,a,n,v}); // cid: set on a dose when two questions would get the same id
   mk(`${d.name}: drug class?`,d.cls);mk(`${d.name}: mechanism of action?`,d.moa);
-  d.doses.forEach(r=>mk(`${r.age==='P'?'Pediatric':'Adult'} ${r.form} — ${r.ind}: dose?`,r.dose,[r.rep&&'Repeat: '+r.rep,r.max&&'Max: '+r.max,r.notes].filter(Boolean).join(' · '),r.cid));
+  d.doses.forEach(r=>mk(`${r.age==='P'?'Pediatric':'Adult'} ${r.form} — ${r.ind}: dose?`,r.dose,[r.rep&&'Repeat: '+r.rep,r.max&&'Max: '+r.max,r.notes].filter(Boolean).join(' · '),r.cid,r.v));
   if(d.contra_cfd.length)mk(`${d.name}: CFD contraindications?`,d.contra_cfd.join(' · '));
   if(d.adverse.length)mk(`${d.name}: side effects?`,d.adverse.join(' · '));
   if(d.onset)mk(`${d.name}: onset / duration?`,d.onset);
@@ -1520,9 +1637,10 @@ function drugCards(d){
 function showPages(title,a,b){
   const m=$('#modal');$('#mTitle').textContent=title+' · p. '+a+(b!==a?'–'+b:'');
   let h='';for(let p=a;p<=b;p++)h+=`<img loading="lazy" src="Pages/p-${String(p).padStart(3,'0')}.jpg" alt="${esc(title)} page ${p}">`;
-  $('#mBody').innerHTML=h;if(window.PQFlag)$('#mBody').prepend(PQFlag.button({kind:'book',id:'book:'+a+'-'+b,where:'Book pages',title:title+' · p. '+a+(b!==a?'–'+b:'')}));m.hidden=false;
+  $('#mBody').innerHTML=h;if(window.PQFlag)$('#mBody').prepend(PQFlag.button({kind:'book',id:'book:'+a+'-'+b,where:'Book pages',title:title+' · p. '+a+(b!==a?'–'+b:'')}));m.hidden=false;pushLayer();
 }
-$('#mClose').onclick=()=>{$('#modal').hidden=true;$('#mBody').innerHTML=''};
+function closeModal(){$('#modal').hidden=true;$('#mBody').innerHTML='';popLayer()}
+$('#mClose').onclick=closeModal;
 
 function finishCustom(name,score,nb,xp,again,color){if(nb)confetti();openPlay(head(1,color)+`<div class="gut"><div class="stage res" style="--c:${color}"><div class="big">${esc(score)}</div><h2>${nb?'New personal best!':esc(name)}</h2><div class="row"><div class="stat"><b>+${xp}</b><span>XP</span></div><div class="stat"><b>${S.streak}</b><span>day streak</span></div></div><div class="pfoot" style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button class="btn" data-act="quit">Done</button><button class="btn go" data-act="again">Play again</button></div></div></div>`);G={type:'done',again,color}}
 window.PQ={buildDis,written,mutate,esc,shuffle,pick,svg,IC,S:()=>S,save,addXP,good,bad,beep,toast,confetti,openPlay,closePlay,head,startQuiz,PROTOS:()=>PROTOS,DRUGS:()=>DRUGS,drugCards,SECS,SEC,route,setG:x=>{G=x},getG:()=>G,finishCustom,asked,cardF,quizF};
@@ -1532,11 +1650,13 @@ Promise.all(['protocols.json','pharm.json','scenarios.json'].map(f=>fetch('App/'
   PROTOS=p;DRUGS=ph.drugs;CALLS=sc;
   for(const pr of PROTOS)for(const c of pr.cards)protoOf.set(c.id,pr);
   for(const d of DRUGS)for(const r of d.doses){if(r.age!=='P')continue;if((r.dose.match(/\/kg/g)||[]).length>1||/verify/i.test(r.notes))continue;const m=r.dose.match(/^(?:D10\s+)?([\d.]+)\s*(mg|mcg|mEq|mL)\/kg(?![\/\w])/);if(!m)continue;const mx=r.dose.match(/max\s*([\d.]+)\s*(mg|mcg|mEq|mL)(?:\/dose)?\)/);RAPID.push({name:r.form==='Dextrose'?'D10':r.form,ind:r.ind,dose:r.dose,k:+m[1],u:m[2],max:mx&&mx[2]===m[2]?+mx[1]:null})}
+  const changed=newAnswers();
   hud();route();
+  if(changed)setTimeout(()=>toast('cards',changed===1?'1 card has a new answer. It’s back in New cards.':changed+' cards have new answers. They’re back in New cards.'),1200);
 }).catch(()=>{$('#view').innerHTML='<p class="empty">Couldn’t load the protocol data. Reload to try again.</p>'});
 }
 </script>
-<script src="App/games.js?v=1230a"></script>
+<script src="App/games.js?v=1231a"></script>
 <script src="App/updates.js"></script>
 <script src="App/offline.js"></script>
 <script type="module" src="App/cloud.js"></script>
